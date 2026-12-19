@@ -1,0 +1,5 @@
+{
+  "_about": "Furniture, one item per line. x/z are ROOM-LOCAL feet (the item's centre, measured from the room's inner top-left corner); 'against' pushes an item flush to a wall of its room and turns it to face into the room; 'facing' is down | right | up | left or degrees (0 = down the plan). Types and their parts/options are in site/catalog.json. Check with: python3 tools/check_layout.py --home <id> --summary",
+  "items": [
+  ]
+}

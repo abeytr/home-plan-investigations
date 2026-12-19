@@ -205,8 +205,12 @@ export class Navigator {
     };
     this.gridF = make(true);
     this.gridW = make(false);
-    const [cx, cz] = [(bounds.x1 + bounds.x2) / 2, (bounds.z1 + bounds.z2) / 2];
-    this.houseCenter = new THREE.Vector3(cx - 2, 0, cz);
+    // Dollhouse aims at the middle of the flat itself (not the corridor or balconies around it)
+    const inner = cfg.rooms.filter((rm) => rm.kind === 'interior');
+    const src = inner.length ? inner : cfg.rooms;
+    const ix1 = Math.min(...src.map((rm) => rm.x1)), ix2 = Math.max(...src.map((rm) => rm.x2));
+    const iz1 = Math.min(...src.map((rm) => rm.z1)), iz2 = Math.max(...src.map((rm) => rm.z2));
+    this.houseCenter = new THREE.Vector3((ix1 + ix2) / 2, 0, (iz1 + iz2) / 2);
   }
 
   // ----- input -----

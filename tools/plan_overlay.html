@@ -1,0 +1,178 @@
+<!doctype html>
+<!--
+  Plan overlay: draws a home's rooms, walls, doors, windows and furniture on top of the original 2D plan image,
+  so you can see at a glance where the model and the drawing disagree. A development tool; not published.
+
+  Serve the REPO ROOT (not site/) on localhost and open this page:
+      python3 -m http.server 8001 --bind 127.0.0.1
+      http://127.0.0.1:8001/tools/plan_overlay.html?img=/.plans/<id>/plan.jpg&grid=100
+      http://127.0.0.1:8001/tools/plan_overlay.html?img=/.plans/<id>/plan.jpg&home=<id>&ppf=38.5&ox=112&oy=95&live=1
+
+  Parameters
+    img    URL of the plan image (keep it in .plans/, which git ignores: never commit a plan image)
+    grid   draw a labelled pixel grid every N image pixels (to read positions off the drawing)
+    home   home id: overlays site/homes/<id>/ (needs ppf, ox, oy)
+    ppf    image pixels per foot
+    ox,oy  image pixel position of plan point (0, 0), the outer top-left corner of the outer wall
+    crop   x,y,w,h in image pixels: show only that part, bigger (to check a corner or a door)
+    zoom   canvas pixels per image pixel (default: fit about 2400 px)
+    ftgrid 1 = also draw a 1 ft / 5 ft grid in plan coordinates
+    alpha  overlay strength 0..1 (default 0.55)
+    items  0 = hide furniture
+    live   1 = re-read the home every 2 s and redraw when it changes
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Plan overlay</title>
+  <style>
+    html, body { margin: 0; background: #1d1d1f; color: #eee; font: 13px system-ui, sans-serif; }
+    #bar { height: 34px; box-sizing: border-box; padding: 2px 8px; background: #000; white-space: pre; overflow: hidden; }
+    canvas { display: block; margin: 0 auto; max-width: 100vw; max-height: calc(100vh - 34px); }
+  </style>
+</head>
+<body>
+  <div id="bar">loading…</div>
+  <canvas id="c"></canvas>
+  <script type="module">
+    import { loadConfig } from '/site/src/config.js';
+
+    const q = new URLSearchParams(location.search);
+    const num = (k, d) => (q.has(k) && q.get(k) !== '' && !Number.isNaN(Number(q.get(k))) ? Number(q.get(k)) : d);
+    const bar = document.getElementById('bar');
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+
+    const img = new Image();
+    img.src = q.get('img') || '';
+    try { await img.decode(); } catch { bar.textContent = `could not load img=${q.get('img')}`; throw new Error('no image'); }
+    let crop = (q.get('crop') || '').split(',').map(Number);
+    if (crop.length !== 4 || crop.some(Number.isNaN)) crop = [0, 0, img.naturalWidth, img.naturalHeight];
+    const [cx, cy, cw, ch] = crop;
+    const s = num('zoom', Math.min(2, 2400 / Math.max(cw, ch)));
+    canvas.width = Math.round(cw * s);
+    canvas.height = Math.round(ch * s);
+    const ppf = num('ppf', 0), ox = num('ox', 0), oy = num('oy', 0);
+    const alpha = num('alpha', 0.55);
+    const homeId = q.get('home');
+    const calibrated = ppf > 0;
+    const font = Math.max(12, Math.round(canvas.width / 110));
+
+    // plan feet -> canvas pixels, and image pixels -> canvas pixels
+    const P = (x, z) => [((ox + x * ppf) - cx) * s, ((oy + z * ppf) - cy) * s];
+    const I = (px, py) => [(px - cx) * s, (py - cy) * s];
+
+    function label(text, x, y, color = '#fff', bg = '#000a', align = 'center') {
+      ctx.font = `600 ${font}px system-ui, sans-serif`;
+      const w = ctx.measureText(text).width;
+      const lx = align === 'center' ? x - w / 2 : x;
+      ctx.fillStyle = bg; ctx.fillRect(lx - 3, y - font, w + 6, font * 1.3);
+      ctx.fillStyle = color; ctx.fillText(text, lx, y);
+    }
+
+    function polyline(pts, color, width, dash = []) {
+      ctx.beginPath(); ctx.setLineDash(dash);
+      pts.forEach(([x, z], i) => { const [a, b] = P(x, z); if (i) ctx.lineTo(a, b); else ctx.moveTo(a, b); });
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    function draw(cfg) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, cx, cy, cw, ch, 0, 0, canvas.width, canvas.height);
+
+      const step = num('grid', 0);
+      if (step > 0) {
+        ctx.lineWidth = 1;
+        for (let px = Math.ceil(cx / step) * step; px <= cx + cw; px += step) {
+          const [a] = I(px, 0);
+          ctx.strokeStyle = px % (step * 5) === 0 ? '#ff00aacc' : '#ff00aa66';
+          ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(a, canvas.height); ctx.stroke();
+          label(String(px), a + 2, font * 2.4, '#ffd6f0', '#000a', 'left');
+        }
+        for (let py = Math.ceil(cy / step) * step; py <= cy + ch; py += step) {
+          const [, b] = I(0, py);
+          ctx.strokeStyle = py % (step * 5) === 0 ? '#ff00aacc' : '#ff00aa66';
+          ctx.beginPath(); ctx.moveTo(0, b); ctx.lineTo(canvas.width, b); ctx.stroke();
+          label(String(py), 2, b - 2, '#ffd6f0', '#000a', 'left');
+        }
+      }
+      if (!cfg) return;
+
+      if (q.get('ftgrid') === '1') {
+        const xs = cfg.walls.flatMap((w) => [w.x1, w.x2]).concat(cfg.rooms.flatMap((r) => [r.x1, r.x2]));
+        const zs = cfg.walls.flatMap((w) => [w.z1, w.z2]).concat(cfg.rooms.flatMap((r) => [r.z1, r.z2]));
+        const [x0, x1, z0, z1] = [Math.floor(Math.min(...xs)), Math.ceil(Math.max(...xs)), Math.floor(Math.min(...zs)), Math.ceil(Math.max(...zs))];
+        for (let x = x0; x <= x1; x++) polyline([[x, z0], [x, z1]], x % 5 ? '#00e5ff33' : '#00e5ff99', 1);
+        for (let z = z0; z <= z1; z++) polyline([[x0, z], [x1, z]], z % 5 ? '#00e5ff33' : '#00e5ff99', 1);
+      }
+
+      ctx.globalAlpha = alpha;
+      cfg.rooms.forEach((r, i) => {
+        const [a, b] = P(r.x1, r.z1), [c, d] = P(r.x2, r.z2);
+        ctx.fillStyle = `hsla(${(i * 47) % 360}, 80%, 55%, 0.28)`;
+        ctx.fillRect(a, b, c - a, d - b);
+        ctx.strokeStyle = `hsl(${(i * 47) % 360}, 90%, 40%)`; ctx.lineWidth = 2; ctx.strokeRect(a, b, c - a, d - b);
+      });
+      for (const w of cfg.walls) {
+        const [a, b] = P(w.x1, w.z1), [c, d] = P(w.x2, w.z2);
+        ctx.fillStyle = w.auto ? 'rgba(220, 30, 30, 0.45)' : 'rgba(150, 20, 200, 0.5)';
+        ctx.fillRect(a, b, c - a, d - b);
+      }
+      if (q.get('items') !== '0') {
+        for (const it of cfg.items) {
+          const [x1, z1, x2, z2] = it.footprint;
+          const [a, b] = P(x1, z1), [c, d] = P(x2, z2);
+          ctx.strokeStyle = '#7a3e00'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(a, b, c - a, d - b); ctx.setLineDash([]);
+        }
+      }
+      for (const o of cfg.openings) {
+        const w = o.wallRef, mid = (w.t1 + w.t2) / 2;
+        const along = (v, t) => (w.horizontal ? [v, t] : [t, v]);
+        const color = { door: '#ff2d2d', sliding: '#b04dff', window: '#1e7bff', opening: '#00b84d' }[o.type] || '#fff';
+        polyline([along(o.start, mid), along(o.end, mid)], color, Math.max(3, ppf * s * 0.3));
+        if (o.type === 'door' && cfg.roomById[o.opensInto]) {
+          // the leaf's swing: a quarter circle from the hinge, into the room it opens into
+          const room = cfg.roomById[o.opensInto];
+          const side = (w.horizontal ? room.cz : room.cx) > mid ? 1 : -1;
+          const face = side > 0 ? w.t2 : w.t1;
+          const hingeAt = o.hinge === 'end' ? o.end : o.start, dir = o.hinge === 'end' ? -1 : 1;
+          const pts = [];
+          for (let k = 0; k <= 18; k++) {
+            const t = (k / 18) * Math.PI / 2, a = o.width * Math.cos(t) * dir, b = o.width * Math.sin(t) * side;
+            pts.push(along(hingeAt + a, face + b));
+          }
+          polyline([along(hingeAt, face), pts[pts.length - 1]], color, 2);
+          polyline(pts, color, 1.5, [5, 4]);
+        }
+      }
+      ctx.globalAlpha = 1;
+      for (const r of cfg.rooms) { const [a, b] = P(r.cx, r.cz); label(r.id, a, b); }
+      const [sx, sz] = P(cfg.start.x, cfg.start.z);
+      ctx.fillStyle = '#ffcc00'; ctx.beginPath(); ctx.arc(sx, sz, font * 0.5, 0, Math.PI * 2); ctx.fill();
+      if (cfg.problems.length) label(`${cfg.problems.length} problem(s): ${cfg.problems[0]}`, 8, canvas.height - 8, '#fff', '#b00a', 'left');
+    }
+
+    let cfg = null;
+    async function refresh() {
+      if (!homeId || !calibrated) return;
+      try {
+        const next = await loadConfig(`/site/homes/${homeId}/`, '/site/catalog.json');
+        if (!cfg || next.signature !== cfg.signature) { cfg = next; draw(cfg); }
+      } catch (e) { bar.textContent = `could not load home '${homeId}': ${e.message}`; }
+    }
+    draw(null);
+    await refresh();
+    if (q.get('live') === '1') setInterval(refresh, 2000);
+
+    const info = `image ${img.naturalWidth}×${img.naturalHeight}px  crop ${crop.join(',')}  ` +
+      (calibrated ? `${ppf} px/ft, origin (${ox}, ${oy})px` : 'not calibrated (add ppf, ox, oy)') + (homeId ? `  home ${homeId}` : '');
+    bar.textContent = info;
+    canvas.addEventListener('mousemove', (e) => {
+      const r = canvas.getBoundingClientRect();
+      const px = cx + ((e.clientX - r.left) / r.width) * cw, py = cy + ((e.clientY - r.top) / r.height) * ch;
+      bar.textContent = `${info}\npixel (${px.toFixed(0)}, ${py.toFixed(0)})` +
+        (calibrated ? `   plan x ${((px - ox) / ppf).toFixed(2)} ft, z ${((py - oy) / ppf).toFixed(2)} ft` : '');
+    });
+  </script>
+</body>
+</html>

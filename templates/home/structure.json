@@ -1,0 +1,41 @@
+{
+  "_about": "The building: rooms, walls, doors, windows. Units are FEET. x grows to the RIGHT of the plan image, z grows DOWN it; the origin is the outer top-left corner of the outer wall. Every rect is [x1, z1, x2, z2]. Draw each room as its inner (clear) rectangle, leave the wall thickness as a gap between rooms that have a wall between them (0.375 ft for 4.5-inch walls), let open-plan rooms touch, then run: python3 tools/home_tools.py walls <id> --write. Procedure: docs/NEW_HOME_FROM_PLAN.md; field reference: CUSTOMIZING.md.",
+  "_examples": {
+    "room": { "id": "living", "use": "living", "name": "Living", "label": "16'4\" × 11'0\"", "rect": [8.792, 16.667, 25.125, 27.667], "view": { "x": 9.4, "z": 22.0, "facing": 95 } },
+    "balcony": { "id": "balcony1", "use": "balcony", "name": "Balcony", "label": "4'0\" wide", "kind": "balcony", "parapet": ["left", "top", "bottom"], "rect": [-4.0, 18.45, 0, 27.542] },
+    "outside": { "id": "corridor", "use": "corridor", "name": "Corridor (outside)", "kind": "outside", "parapet": ["right"], "rect": [25.875, 10.0, 34.0, 34.0] },
+    "door": { "id": "main-door", "type": "door", "at": [25.5, 24.5], "width": 3.5, "opensInto": "living", "hinge": "start", "state": "auto" },
+    "opening": { "id": "kitchen-opening", "type": "opening", "at": [5.1, 16.48], "width": 4.4 },
+    "sliding": { "id": "balcony1-door", "type": "sliding", "at": [0.375, 22.2], "width": 4.0, "state": "open" },
+    "window": { "id": "bedroom1-window", "type": "window", "at": [25.5, 5.25], "width": 5.5 },
+    "vent": { "id": "toilet1-vent", "type": "window", "at": [25.5, 14.2], "width": 2.0, "sill": 6.25, "head": 7.75 },
+    "wall": { "id": "duct-toilet1", "rect": [25.875, 12.125, 27.125, 16.292], "note": "hand-made walls (no \"auto\") are kept by the walls tool" }
+  },
+  "settings": {
+    "ceilingHeight": 10,
+    "eyeHeight": 5.25,
+    "doorHeight": 7,
+    "windowSill": 3,
+    "windowHead": 7,
+    "parapetHeight": 3.25,
+    "walkSpeed": 4.5,
+    "bodyRadius": 0.8,
+    "autoDoorDistance": 5,
+    "stepLength": 4
+  },
+  "environment": {
+    "sunDirection": [0.7, 0.9, -0.7],
+    "sunIntensity": 2.2,
+    "skyTop": "#7fb0dc",
+    "skyHorizon": "#e4edf2",
+    "ground": "#9ba586",
+    "groundDepth": 22
+  },
+  "start": { "x": 0, "z": 0, "facing": 0 },
+  "rooms": [
+  ],
+  "walls": [
+  ],
+  "openings": [
+  ]
+}

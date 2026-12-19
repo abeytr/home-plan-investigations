@@ -1,0 +1,15 @@
+{
+  "_about": "Facts about this home and the text visitors see. Used for the page title, link previews and the welcome card. After editing, run: python3 tools/home_tools.py sync",
+  "name": "3-bedroom flat, 1475 sq ft",
+  "title": "Our Home · 3D walkthrough",
+  "description": "Take a walk through our 3-bedroom home in 3D. Works on phones and computers.",
+  "shareText": "Take a walk through our home",
+  "intro": "You're standing outside the front door. Walk in when you're ready.",
+  "source": {
+    "type": "builder brochure floor plan (2D, furnished)",
+    "areaSqFt": 1475,
+    "areaNote": "brochure figure; includes walls and a share of common areas, so it is larger than the sum of the rooms",
+    "bedrooms": 3,
+    "orientation": "plan drawn with north-west to the right; the main door is on the right-hand (corridor) wall"
+  }
+}

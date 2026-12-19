@@ -1,0 +1,15 @@
+{
+  "_about": "Facts about this home and the text visitors see: page title, link-preview card, welcome card. After editing, run: python3 tools/home_tools.py sync",
+  "name": "NAME",
+  "title": "NAME · 3D walkthrough",
+  "description": "Take a walk through this home in 3D. Works on phones and computers.",
+  "shareText": "Take a walk through this home",
+  "intro": "You're standing at the front door. Walk in when you're ready.",
+  "source": {
+    "type": "2D floor plan",
+    "areaSqFt": null,
+    "areaNote": "",
+    "bedrooms": null,
+    "orientation": ""
+  }
+}

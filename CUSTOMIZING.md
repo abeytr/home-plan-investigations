@@ -1,31 +1,39 @@
-# Customizing the home
+# Customizing a home
 
-Everything you can see is driven by four JSON files in `site/config/`. Edit them, reload the page, and the
-home rebuilds. No build step, no code changes needed for normal restyling or rearranging.
+Each home on the site is a folder, `site/homes/<id>/`, of JSON files. Edit them, reload the page, and the home
+rebuilds. Normal restyling or rearranging needs no build step and no code changes. The first home is
+`3bhk-1475`; the list of homes is `site/homes/index.json`.
 
 | File | What it controls |
 |---|---|
-| `site/config/structure.json` | The building: rooms, walls, doors, windows, ceiling height, where you start |
-| `site/config/finishes.json` | The look: wall paints, floor and wall tiles, furniture materials (colours), per-room finishes |
-| `site/config/furniture.json` | What is in each room, where it sits and which way it faces |
-| `site/config/catalog.json` | The furniture *types* the 3D builder knows: default sizes, paintable parts, options |
+| `site/homes/<id>/structure.json` | The building: rooms, walls, doors, windows, ceiling height, where you start |
+| `site/homes/<id>/finishes.json` | The look: wall paints, floor and wall tiles, furniture materials (colours), finishes by room use and per room |
+| `site/homes/<id>/furniture.json` | What is in each room, where it sits and which way it faces |
+| `site/homes/<id>/home.json` | The home's name, page title, share text and welcome line |
+| `site/catalog.json` | The furniture *types* the 3D builder knows, shared by every home: default sizes, paintable parts, options |
+| `site/homes/index.json` | Which homes the site has, and which one is the default at the site root |
 
-After any edit, run the checker. It catches typos, bad references, overlapping furniture and blocked doorways:
+After any edit, run the checker. It catches typos, bad references, overlapping furniture, blocked doorways,
+walls cutting into rooms and rooms you can't walk to:
 
 ```sh
-python3 tools/check_layout.py            # validate everything
-python3 tools/check_layout.py --summary  # also print where every item ends up
-python3 tools/check_layout.py --strict   # treat warnings as failures (this is what the deploy runs)
+python3 tools/check_layout.py                    # validate every home
+python3 tools/check_layout.py --home 3bhk-1475   # just one
+python3 tools/check_layout.py --summary          # also print where every item ends up
+python3 tools/check_layout.py --strict           # treat warnings as failures (this is what the deploy runs)
+python3 tools/home_tools.py report 3bhk-1475     # room sizes in ft-in, areas, what every door connects
 ```
+
+To add a whole new home from a 2D floor plan, follow [docs/NEW_HOME_FROM_PLAN.md](docs/NEW_HOME_FROM_PLAN.md).
 
 ## Preview locally
 
 ```sh
 python3 -m http.server -d site 8000
-# open http://localhost:8000
+# open http://localhost:8000 (the default home) or http://localhost:8000/?home=<id>
 ```
 
-On `localhost` the page polls the config files every 1.5 s and rebuilds itself when they change ("hot reload"),
+On `localhost` the page polls the home's files every 1.5 s and rebuilds itself when they change ("hot reload"),
 so you can keep the page open while you edit. On any other host, add `?live` to the URL to turn this on.
 If something in the config is wrong, a small "problems" panel appears in the corner and lists it.
 
@@ -37,17 +45,19 @@ of furniture. That's the name to use when asking an AI to "move `living.diwan` t
 ## Units and coordinates
 
 - **Units are feet.** 1 unit in the scene = 1 ft. `10` = 10 ft, `0.5` = 6 inches.
-- **Plan coordinates** (`structure.json`): origin `(0, 0)` is the outer top-left corner of the flat, at the
-  Utility. **x** grows to the right, toward the corridor and main door. **z** grows down, toward Bedrooms 2 and 3.
-  This matches the in-app floor plan, which is drawn with the same orientation.
+- **Plan coordinates** (`structure.json`): origin `(0, 0)` is the outer top-left corner of the home's outer
+  wall, as the plan is drawn. **x** grows to the right, **z** grows down. This matches the in-app floor plan,
+  which is drawn with the same orientation. In `3bhk-1475` the origin is at the Utility, x runs toward the
+  corridor and main door, and z runs toward Bedrooms 2 and 3.
 - **Rectangles** are always `[x1, z1, x2, z2]` (top-left corner, bottom-right corner).
-- **Wall sides** use the same orientation, both in `against` and in `accentWalls`:
-  - `top`: the side toward Utility and Bedroom 1 (smaller z)
-  - `bottom`: the side toward Bedrooms 2 and 3 (larger z)
-  - `left`: the side toward the balconies (smaller x)
-  - `right`: the side toward the corridor and main door (larger x)
+- **Wall sides** use the same orientation, both in `against` and in `accentWalls`: `top` (smaller z),
+  `bottom` (larger z), `left` (smaller x), `right` (larger x). In `3bhk-1475`:
+  - `top`: the side toward Utility and Bedroom 1
+  - `bottom`: the side toward Bedrooms 2 and 3
+  - `left`: the side toward the balconies
+  - `right`: the side toward the corridor and main door
 
-### Room ids
+### Room ids in `3bhk-1475`
 
 | id | Room | id | Room |
 |---|---|---|---|
@@ -101,9 +111,15 @@ Fields: `color`, optional `texture` (`wood`, `fabric`, `granite`), `roughness`, 
 The furniture uses a **brown theme**: `wood-dark`, `wood-medium`, `wood-light`, `fabric-sofa`,
 `fabric-armchair`, `leather-brown` and others. Change one of these and every item that uses it changes.
 
-### Defaults and per-room finishes
+### Defaults, presets by room use, and per-room finishes
 
-`defaults` applies to every room. `rooms.<id>` overrides it for one room:
+A room's finish is built in three layers:
+
+1. `defaults` applies to every room.
+2. `byUse.<use>` is a preset for every room with that `"use"` in `structure.json`: `living`, `bedroom`,
+   `dressing`, `kitchen`, `utility`, `bathroom`, `balcony`, `corridor`, or any new name you add. A room
+   without a `use` falls back to the preset named after its `kind` (`balcony`, `outside`), if there is one.
+3. `rooms.<id>` overrides it for one room.
 
 ```json
 "defaults": {
@@ -114,12 +130,17 @@ The furniture uses a **brown theme**: `wood-dark`, `wood-medium`, `wood-light`, 
   "doorLeaf": "wood-door", "doorTrim": "wood-trim", "windowFrame": "window-frame", "parapetRail": "rail-metal",
   "ceilingLights": true
 },
+"byUse": {
+  "living":   { "floor": "marble-white" },
+  "kitchen":  { "floor": "tile-white", "dado": { "surface": "tile-wall-white", "from": 2.85, "to": 5.0 } },
+  "bathroom": { "floor": "tile-bath", "dado": { "surface": "tile-wall-white", "from": 0, "to": 7.0 }, "skirting": null }
+},
 "rooms": {
-  "living":  { "floor": "marble-white" },
-  "kitchen": { "dado": { "surface": "tile-wall-white", "from": 2.85, "to": 5.0 } },
-  "toilet1": { "floor": "tile-bath", "dado": { "surface": "tile-wall-white", "from": 0, "to": 7.0 }, "skirting": null }
+  "bedroom2": { "walls": "sage" }
 }
 ```
+
+So "all bathrooms" is one edit to `byUse.bathroom`, and "just this bathroom" is an entry in `rooms`.
 
 | Key | Meaning |
 |---|---|
@@ -133,9 +154,9 @@ The furniture uses a **brown theme**: `wood-dark`, `wood-medium`, `wood-light`, 
 | `exterior` (defaults only) | Paint for the outside faces of the building |
 | `threshold` (defaults only) | Surface used on the floor inside door openings |
 
-Current floor choices: **marble** in living, dining and lobby; **white tiles** in bedrooms, dress areas and
-kitchen; **small white bath tiles** in the toilets (with white wall tiles up to 7 ft); **matte tiles** in the
-utility and balconies.
+Current floor choices (the `byUse` presets): **marble** in living, dining and lobby (`living`); **white
+tiles** in bedrooms, dress areas and kitchen; **small white bath tiles** in the toilets, with white wall tiles
+up to 7 ft (`bathroom`); **matte tiles** in the utility and balconies.
 
 ---
 
@@ -189,23 +210,29 @@ Change this only if the building itself is wrong. Moving furniture or repainting
 - `environment`: sun direction and strength, sky colours, ground colour.
 - `start`: where visitors appear: `{ "x", "z", "facing" }` in plan coordinates. They start in the corridor,
   facing the main door.
-- `rooms`: `{ "id", "name", "label", "rect", "view" }`. `label` is the size text shown on screen. `view` is where
+- `rooms`: `{ "id", "use", "name", "label", "rect", "view" }`. `rect` is the room's **inner** rectangle. Rooms
+  that touch are open to each other; a gap between two rooms is the wall between them. `use` picks the
+  finish preset (`byUse`). `label` is the size text shown on screen. `view` is where
   you land when you jump to that room: `{ "x", "z", "facing", "pitch" }`, where `pitch` is degrees up (+) or
   down (−). `kind` is `interior` (default), `balcony` or `outside`. `parapet` lists which sides get a
   low wall with a rail. `short` is an optional shorter name for the floor plan.
 - `walls`: `{ "id", "rect" }`. Exterior walls are 0.75 ft (9 in) thick, interior walls 0.375 ft (4.5 in).
-- `openings`: doors and windows cut into a wall:
+  `python3 tools/home_tools.py walls <id> --write` derives them from the rooms. Those walls are marked
+  `"auto": true` and get replaced the next time it runs. Walls without `"auto"` are hand-made and always kept.
+- `openings`: doors and windows cut into a wall. Give either a point on the wall, `"at": [x, z]`, or the
+  wall's id and a centre:
 
 ```json
-{ "id": "bedroom1-door", "type": "door", "wall": "hall-top", "center": 11.75, "width": 2.8, "opensInto": "dress1", "hinge": "start", "state": "open" }
+{ "id": "bedroom1-door", "type": "door", "at": [11.75, 16.48], "width": 2.8, "opensInto": "dress1", "hinge": "start", "state": "open" }
 { "id": "bedroom1-window", "type": "window", "wall": "ext-right", "center": 5.25, "width": 5.5 }
 ```
 
 | Field | Meaning |
 |---|---|
 | `type` | `door` (hinged leaf), `sliding` (glass sliding door), `window`, or `opening` (an empty gap) |
-| `wall` | The wall's id |
-| `center`, `width` | Position along the wall, in plan coordinates: x for horizontal walls, z for vertical walls |
+| `at` | A point on the wall's centre line, `[x, z]`: the opening's middle. The engine uses the nearest wall (within 0.4 ft) long enough to hold it. |
+| `wall`, `center` | Instead of `at`: the wall's id, and the position along it in plan coordinates (x for horizontal walls, z for vertical walls) |
+| `width` | Width of the opening in feet |
 | `sill`, `head` | Bottom and top height (ft). Windows default to 3 and 7, doors to 0 and 7. |
 | `opensInto` | Room the door leaf swings into |
 | `hinge` | `start` or `end`: which side of the opening the hinge is on (smaller or larger coordinate) |
@@ -218,7 +245,7 @@ Change this only if the building itself is wrong. Moving furniture or repainting
 Edits for common requests. Run `python3 tools/check_layout.py` after each one.
 
 **Repaint the living room sage, with a terracotta accent wall behind the sofa**
-`finishes.json` → `"rooms": { "living": { "floor": "marble-white", "walls": "sage", "accentWalls": { "top": "terracotta" } } }`
+`finishes.json` → `"rooms": { "living": { "walls": "sage", "accentWalls": { "top": "terracotta" } } }`
 
 **Use a new colour that has no name yet**
 Add it to `paints` (`"dusty-blue": "#8fa3b5"`) and refer to it by name, or put the hex in directly.
@@ -227,7 +254,8 @@ Add it to `paints` (`"dusty-blue": "#8fa3b5"`) and refer to it by name, or put t
 `finishes.json` → `materials.wood-dark.color` → `"#8a5a3a"` (and `wood-medium` to match).
 
 **Marble in the bedrooms too**
-`finishes.json` → `"rooms": { "bedroom1": { "floor": "marble-white" }, ... }`
+`finishes.json` → `byUse.bedroom.floor` → `"marble-white"` (every bedroom), or
+`"rooms": { "bedroom1": { "floor": "marble-white" } }` (just one).
 
 **Bigger floor tiles**
 `finishes.json` → `surfaces.tile-white.tileSize` → `[4, 2]`
@@ -269,9 +297,27 @@ The **Share** button creates a link to exactly what you're looking at:
 - `#room=bedroom2`: that room's viewpoint
 - `#view=dollhouse`: the overview from above
 
-Other URL options: `?quality=low` (faster on old phones, no shadows) and `?live` (hot reload on any host).
+Links to the default home start with the site address. Every other home has its own address,
+`…/homes/<id>/`, with its own link-preview card, and it opens `…/?home=<id>`.
+
+Other URL options: `?home=<id>` (which home), `?quality=low` (faster on old phones, no shadows) and `?live`
+(hot reload on any host).
+
+## Several homes
+
+`site/homes/index.json` lists the homes. `default` is the one at the site root.
+
+```sh
+python3 tools/home_tools.py list                      # homes and their links
+python3 tools/home_tools.py new 2bhk-980 --name "2-bedroom flat, 980 sq ft"   # scaffold a new one
+python3 tools/home_tools.py sync                      # after editing home.json or index.json
+```
+
+`sync` writes each home's link page (`site/homes/<id>/index.html`) and the title / link-preview block at the
+top of `site/index.html` (for the default home). Don't edit those by hand. A home's preview picture is its
+`preview.jpg` (1200×630).
 
 ## Debugging from the browser console
 
-`window.home` exposes `room('kitchen')`, `goTo(x, z, yaw)`, `walkTo(x, z)`, `dollhouse()`, `walk()`,
-`cfg()` (the parsed config) and `stats()` (draw calls, triangles).
+`window.home` exposes `home()` (which home), `room('kitchen')`, `goTo(x, z, yaw)`, `walkTo(x, z)`,
+`dollhouse()`, `walk()`, `cfg()` (the parsed config) and `stats()` (draw calls, triangles).

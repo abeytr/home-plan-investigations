@@ -1,0 +1,8 @@
+{
+  "_about": "Every home on this site. 'default' is shown at the site root; any other home opens at homes/<id>/ (or ?home=<id>). Add homes with: python3 tools/home_tools.py new <id> --name \"...\". After editing this file or a home.json, run: python3 tools/home_tools.py sync",
+  "siteUrl": "https://abeytr.github.io/home-plan-investigations/",
+  "default": "3bhk-1475",
+  "homes": [
+    { "id": "3bhk-1475", "name": "3-bedroom flat, 1475 sq ft" }
+  ]
+}

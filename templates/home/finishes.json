@@ -80,22 +80,19 @@
     "ceilingLights": true
   },
 
-  "rooms": {
+  "byUse": {
+    "_about": "Finish presets by room use. A room picks the preset named by its \"use\" in structure.json (falling back to its \"kind\"), on top of \"defaults\". Per-room overrides go in \"rooms\" below.",
     "living":   { "floor": "marble-white" },
-    "dining":   { "floor": "marble-white" },
-    "lobby":    { "floor": "marble-white" },
+    "bedroom":  { "floor": "tile-white" },
+    "dressing": { "floor": "tile-white" },
     "kitchen":  { "floor": "tile-white", "dado": { "surface": "tile-wall-white", "from": 2.85, "to": 5.0 } },
     "utility":  { "floor": "tile-matte", "dado": { "surface": "tile-wall-white", "from": 0, "to": 4.0 }, "skirting": null },
-    "bedroom1": { "floor": "tile-white" },
-    "dress1":   { "floor": "tile-white" },
-    "bedroom2": { "floor": "tile-white" },
-    "bedroom3": { "floor": "tile-white" },
-    "dress3":   { "floor": "tile-white" },
-    "toilet1":  { "floor": "tile-bath", "dado": { "surface": "tile-wall-white", "from": 0, "to": 7.0 }, "skirting": null },
-    "toilet2":  { "floor": "tile-bath", "dado": { "surface": "tile-wall-white", "from": 0, "to": 7.0 }, "skirting": null },
-    "toilet3":  { "floor": "tile-bath", "dado": { "surface": "tile-wall-white", "from": 0, "to": 7.0 }, "skirting": null },
-    "balcony1": { "floor": "tile-matte", "walls": "exterior", "skirting": null, "ceilingLights": false },
-    "balcony2": { "floor": "tile-matte", "walls": "exterior", "skirting": null, "ceilingLights": false },
+    "bathroom": { "floor": "tile-bath", "dado": { "surface": "tile-wall-white", "from": 0, "to": 7.0 }, "skirting": null },
+    "balcony":  { "floor": "tile-matte", "walls": "exterior", "skirting": null, "ceilingLights": false },
     "corridor": { "floor": "stone-grey", "walls": "corridor", "skirting": null, "ceilingLights": true }
+  },
+
+  "rooms": {
+    "_about": "Per-room overrides by room id, applied on top of the room's byUse preset, e.g. \"bedroom2\": { \"walls\": \"sage\" }."
   }
 }

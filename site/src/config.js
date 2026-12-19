@@ -1,22 +1,48 @@
-// Loads site/config/*.json and resolves it into world-space data the builders use.
+// Loads one home (site/homes/<id>/*.json) plus the shared furniture catalog (site/catalog.json) and
+// resolves them into world-space data the builders use.
 // Placement maths mirrors tools/check_layout.py — keep them in sync.
 
 export const FACING = { down: 0, right: 90, up: 180, left: 270 };
 const AGAINST_FACING = { top: 0, bottom: 180, left: 90, right: 270 };
-const FILES = ['structure', 'finishes', 'furniture', 'catalog'];
+const HOME_FILES = ['home', 'structure', 'finishes', 'furniture'];
 
-export async function loadConfig(base = './config/') {
-  const texts = await Promise.all(FILES.map(async (name) => {
-    const res = await fetch(`${base}${name}.json`, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`${name}.json could not be loaded (HTTP ${res.status})`);
-    return res.text();
-  }));
+async function fetchText(url, label) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`${label} could not be loaded (HTTP ${res.status})`);
+  return res.text();
+}
+
+function parse(text, label) {
+  try { return JSON.parse(text); } catch (e) { throw new Error(`${label} is not valid JSON — ${e.message}`); }
+}
+
+// The list of homes on this site (site/homes/index.json): { default, homes: [{ id, name }] }
+export async function loadRegistry(url = './homes/index.json') {
+  return parse(await fetchText(url, 'homes/index.json'), 'homes/index.json');
+}
+
+export async function loadConfig(homeBase, catalogUrl = './catalog.json') {
+  const names = [...HOME_FILES, 'catalog'];
+  const urls = [...HOME_FILES.map((n) => `${homeBase}${n}.json`), catalogUrl];
+  const texts = await Promise.all(urls.map((u, i) => fetchText(u, `${names[i]}.json`)));
   const raw = {};
-  FILES.forEach((name, i) => {
-    try { raw[name] = JSON.parse(texts[i]); }
-    catch (e) { throw new Error(`${name}.json is not valid JSON — ${e.message}`); }
-  });
-  return { signature: texts.join('\u0000'), ...resolve(raw) };
+  names.forEach((name, i) => { raw[name] = parse(texts[i], `${name}.json`); });
+  return { signature: texts.join('\u0000'), home: raw.home, ...resolve(raw) };
+}
+
+// The wall an opening given by plan position ("at": [x, z]) sits in: the nearest wall rectangle
+// (within 0.4 ft) whose length can hold the whole opening. Mirrors wall_at() in tools/check_layout.py.
+export function wallAt(walls, x, z, width) {
+  let best = null, bestD = Infinity;
+  for (const w of walls) {
+    const dx = Math.max(w.x1 - x, 0, x - w.x2), dz = Math.max(w.z1 - z, 0, z - w.z2);
+    const d = Math.hypot(dx, dz);
+    if (d > 0.4) continue;
+    const c = w.horizontal ? x : z;
+    if (c - width / 2 < w.a1 - 1e-6 || c + width / 2 > w.a2 + 1e-6) continue;
+    if (d < bestD) { bestD = d; best = w; }
+  }
+  return best;
 }
 
 export function facingDegrees(value, fallback = 0) {
@@ -66,10 +92,15 @@ function resolve(raw) {
     ground: '#9ba586', groundDepth: 22, ...(structure.environment || {}),
   };
 
+  // finish = defaults, then the preset for the room's use (bathroom, kitchen…, falling back to its kind),
+  // then the room's own overrides. Mirrors room_finish() in tools/check_layout.py.
   const defaults = finishes.defaults || {};
+  const byUse = finishes.byUse || {};
+  const preset = (key) => (key && !key.startsWith('_') && typeof byUse[key] === 'object' ? byUse[key] : null);
   const rooms = (structure.rooms || []).map((r) => {
     const [x1, z1, x2, z2] = r.rect;
-    const finish = { ...defaults, ...((finishes.rooms || {})[r.id] || {}) };
+    const own = typeof r.id !== 'string' || r.id.startsWith('_') ? {} : (finishes.rooms || {})[r.id] || {};
+    const finish = { ...defaults, ...(preset(r.use) || preset(r.kind) || {}), ...own };
     const view = r.view || { x: (x1 + x2) / 2, z: (z1 + z2) / 2, facing: (x2 - x1) > (z2 - z1) ? 90 : 0 };
     return {
       ...r, kind: r.kind || 'interior', x1, z1, x2, z2, w: x2 - x1, d: z2 - z1,
@@ -88,7 +119,13 @@ function resolve(raw) {
   const wallById = Object.fromEntries(walls.map((w) => [w.id, w]));
 
   const openings = [];
-  for (const o of structure.openings || []) {
+  for (const raw of structure.openings || []) {
+    let o = raw;
+    if (Array.isArray(o.at) && !o.wall) {
+      const w = wallAt(walls, o.at[0], o.at[1], o.width);
+      if (!w) { problems.push(`Opening "${o.id}": no wall at (${o.at.join(', ')}) long enough for a ${o.width} ft opening`); continue; }
+      o = { ...o, wall: w.id, center: w.horizontal ? o.at[0] : o.at[1] };
+    }
     const wall = wallById[o.wall];
     if (!wall) { problems.push(`Opening "${o.id}" refers to unknown wall "${o.wall}"`); continue; }
     const isWindow = o.type === 'window';

@@ -1,0 +1,98 @@
+{
+  "_about": "Look and feel: wall paints, floor/wall tiles, furniture materials, and which finish each room uses. Colours are hex (#rrggbb). Anything that asks for a paint/surface/material accepts either a NAME from the lists below or a raw hex colour. See CUSTOMIZING.md.",
+
+  "paints": {
+    "warm-white":    "#f3eee6",
+    "soft-white":    "#f8f6f1",
+    "ceiling-white": "#fbfbf9",
+    "latte":         "#d9c4a8",
+    "terracotta":    "#b8714e",
+    "sage":          "#a9b59a",
+    "exterior":      "#e4dac9",
+    "corridor":      "#ebe5db",
+    "wall-cap":      "#57514b"
+  },
+
+  "surfaces": {
+    "marble-white":   { "pattern": "marble", "base": "#f5f3ef", "vein": "#a7a199", "grout": "#dedad3", "tileSize": [2, 2], "roughness": 0.18 },
+    "tile-white":     { "pattern": "tile",   "base": "#f7f7f4", "grout": "#dad9d4", "tileSize": [2, 2], "roughness": 0.22 },
+    "tile-bath":      { "pattern": "tile",   "base": "#f0efeb", "grout": "#cfcdc7", "tileSize": [1, 1], "roughness": 0.7 },
+    "tile-matte":     { "pattern": "tile",   "base": "#eeede9", "grout": "#cbc9c3", "tileSize": [1, 1], "roughness": 0.85 },
+    "tile-wall-white":{ "pattern": "tile",   "base": "#fafaf8", "grout": "#e0dfda", "tileSize": [1, 1.5], "roughness": 0.15 },
+    "stone-grey":     { "pattern": "tile",   "base": "#d3cec5", "grout": "#b5b0a7", "tileSize": [2, 2], "roughness": 0.65 }
+  },
+
+  "materials": {
+    "wood-dark":       { "color": "#4b2e1e", "texture": "wood",    "roughness": 0.55 },
+    "wood-medium":     { "color": "#7a4f31", "texture": "wood",    "roughness": 0.55 },
+    "wood-light":      { "color": "#a87c53", "texture": "wood",    "roughness": 0.6 },
+    "wood-door":       { "color": "#5d3b23", "texture": "wood",    "roughness": 0.5 },
+    "wood-trim":       { "color": "#6b4429", "texture": "wood",    "roughness": 0.5 },
+    "fabric-sofa":     { "color": "#6f4a33", "texture": "fabric",  "roughness": 0.95 },
+    "fabric-armchair": { "color": "#8b5c3c", "texture": "fabric",  "roughness": 0.95 },
+    "fabric-cushion":  { "color": "#cba57f", "texture": "fabric",  "roughness": 0.95 },
+    "fabric-bedding":  { "color": "#efe7da", "texture": "fabric",  "roughness": 0.95 },
+    "fabric-throw":    { "color": "#8c5f3f", "texture": "fabric",  "roughness": 0.95 },
+    "fabric-pillow":   { "color": "#f4eee4", "texture": "fabric",  "roughness": 0.95 },
+    "fabric-curtain":  { "color": "#b58c64", "texture": "fabric",  "roughness": 0.95 },
+    "fabric-seat":     { "color": "#a2724c", "texture": "fabric",  "roughness": 0.9 },
+    "leather-brown":   { "color": "#5b3823", "roughness": 0.45 },
+    "rug-dark":        { "color": "#3f2a1d", "roughness": 1.0 },
+    "rug-light":       { "color": "#dcc7a8", "roughness": 1.0 },
+    "coir":            { "color": "#8d6c47", "roughness": 1.0 },
+    "stone-granite":   { "color": "#1f1e20", "texture": "granite", "roughness": 0.25 },
+    "window-sill":     { "color": "#2c2a2b", "texture": "granite", "roughness": 0.3 },
+    "ceramic-white":   { "color": "#f8f8f6", "roughness": 0.12 },
+    "chrome":          { "color": "#d4d8dc", "metalness": 1.0, "roughness": 0.18 },
+    "steel":           { "color": "#b9bdc1", "metalness": 0.7, "roughness": 0.35 },
+    "appliance-white": { "color": "#f2f2f0", "roughness": 0.3 },
+    "black-glass":     { "color": "#141416", "roughness": 0.15 },
+    "plastic-dark":    { "color": "#2a2a2c", "roughness": 0.6 },
+    "screen":          { "color": "#0b0c10", "roughness": 0.1, "metalness": 0.2 },
+    "glass":           { "color": "#d7ebf2", "opacity": 0.18, "roughness": 0.05 },
+    "glass-frosted":   { "color": "#eef3f5", "opacity": 0.65, "roughness": 0.4 },
+    "mirror":          { "color": "#e8eef2", "metalness": 1.0, "roughness": 0.03 },
+    "window-frame":    { "color": "#efefec", "roughness": 0.4 },
+    "rail-metal":      { "color": "#3b3b3d", "metalness": 0.6, "roughness": 0.4 },
+    "plant-leaf":      { "color": "#4e7a3b", "roughness": 0.8 },
+    "plant-pot":       { "color": "#a0573a", "roughness": 0.85 },
+    "soil":            { "color": "#3a2a1e", "roughness": 1.0 },
+    "lamp-shade":      { "color": "#f3e3c6", "emissive": "#ffdca6", "emissiveIntensity": 0.55, "roughness": 0.9 },
+    "light":           { "color": "#fffaf0", "emissive": "#fff4e0", "emissiveIntensity": 1.0 },
+    "fan":             { "color": "#5a3b26", "roughness": 0.5 },
+    "skirting":        { "color": "#e6e1d8", "roughness": 0.35 },
+    "slab":            { "color": "#bdb6ab", "roughness": 0.9 }
+  },
+
+  "defaults": {
+    "floor": "tile-white",
+    "walls": "warm-white",
+    "ceiling": "ceiling-white",
+    "exterior": "exterior",
+    "wallTop": "wall-cap",
+    "threshold": "marble-white",
+    "skirting": { "material": "skirting", "height": 0.33 },
+    "dado": null,
+    "doorLeaf": "wood-door",
+    "doorTrim": "wood-trim",
+    "windowFrame": "window-frame",
+    "parapetRail": "rail-metal",
+    "ceilingLights": true
+  },
+
+  "byUse": {
+    "_about": "Finish presets by room use. A room picks the preset named by its \"use\" in structure.json (falling back to its \"kind\"), on top of \"defaults\". Per-room overrides go in \"rooms\" below.",
+    "living":   { "floor": "marble-white" },
+    "bedroom":  { "floor": "tile-white" },
+    "dressing": { "floor": "tile-white" },
+    "kitchen":  { "floor": "tile-white", "dado": { "surface": "tile-wall-white", "from": 2.85, "to": 5.0 } },
+    "utility":  { "floor": "tile-matte", "dado": { "surface": "tile-wall-white", "from": 0, "to": 4.0 }, "skirting": null },
+    "bathroom": { "floor": "tile-bath", "dado": { "surface": "tile-wall-white", "from": 0, "to": 7.0 }, "skirting": null },
+    "balcony":  { "floor": "tile-matte", "walls": "exterior", "skirting": null, "ceilingLights": false },
+    "corridor": { "floor": "stone-grey", "walls": "corridor", "skirting": null, "ceilingLights": true }
+  },
+
+  "rooms": {
+    "_about": "Per-room overrides by room id, applied on top of the room's byUse preset, e.g. \"bedroom2\": { \"walls\": \"sage\" }."
+  }
+}

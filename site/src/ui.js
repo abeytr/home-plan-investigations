@@ -277,6 +277,8 @@ export class UI {
 
   showHelp(show) { if (show) this.openModal('help', 'help-sheet'); else this.closeModal('help'); }
 
+  setIntro(text) { if (text) $('help-lead').textContent = text; }
+
   maybeShowHelp(sharedLink = false) {
     if (sharedLink) $('help-lead').textContent = 'Someone shared this spot with you. Look around, then wander anywhere in the home.';
     let seen = false;

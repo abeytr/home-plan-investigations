@@ -22,8 +22,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check the layout config
+      - name: Check every home's config
         run: python3 tools/check_layout.py --strict
+      - name: Check the generated link-preview pages are up to date
+        run: python3 tools/home_tools.py sync --check
+      - name: Self-test the wall derivation
+        run: python3 tools/home_tools.py selftest
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadConfig } from './config.js';
+import { loadConfig, loadRegistry } from './config.js';
 import { MaterialLibrary } from './materials.js';
 import { buildStructure, buildEnvironment } from './structure.js';
 import { buildFurniture } from './furniture.js';
@@ -48,6 +48,7 @@ nav.reducedMotion = motionQuery.matches;
 motionQuery.addEventListener?.('change', (e) => { nav.reducedMotion = e.matches; });
 let world = null;
 let targetFov = 60;
+let homeId = null, homeBase = null, registry = null;
 
 const ui = new UI({
   nav,
@@ -159,9 +160,16 @@ function applyHash(cfg) {
   return false;
 }
 
+// Shareable link. The default home lives at the site root; other homes get their own page
+// (homes/<id>/, which carries that home's link-preview tags and forwards to ?home=<id>).
+function shareBase() {
+  const dir = location.pathname.replace(/[^/]*$/, '');
+  return `${location.origin}${dir}${homeId && homeId !== registry.default ? `homes/${homeId}/` : ''}`;
+}
+
 async function share() {
   const p = nav.pose();
-  const base = `${location.origin}${location.pathname}`;
+  const base = shareBase();
   let hash;
   if (p.mode === 'dollhouse') hash = `view=dollhouse&cam=${[...p.cam.toArray(), ...p.target.toArray()].map((v) => v.toFixed(1)).join(',')}`;
   else {
@@ -170,7 +178,7 @@ async function share() {
   }
   const url = `${base}#${hash}`;
   history.replaceState(null, '', `#${hash}`);
-  const data = { title: document.title, text: 'Take a walk through our home', url };
+  const data = { title: document.title, text: world.cfg.home?.shareText || 'Take a walk through this home in 3D', url };
   if (navigator.share && touch) {
     try { await navigator.share(data); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
@@ -198,10 +206,29 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// Which home to show: ?home=<id> if it is listed in homes/index.json, otherwise the default one.
+function pickHome(reg) {
+  const ids = (reg.homes || []).map((h) => h.id);
+  const asked = params.get('home');
+  const id = asked && ids.includes(asked) ? asked : reg.default && ids.includes(reg.default) ? reg.default : ids[0];
+  if (!id) throw new Error('homes/index.json lists no homes');
+  return id;
+}
+
+function applyHomeMeta(home) {
+  if (!home) return;
+  if (home.title) document.title = home.title;
+  ui.setIntro(home.intro);
+}
+
 async function boot() {
   let cfg;
   try {
-    cfg = await loadConfig();
+    registry = await loadRegistry();
+    homeId = pickHome(registry);
+    homeBase = `./homes/${homeId}/`;
+    cfg = await loadConfig(homeBase);
+    applyHomeMeta(cfg.home);
     build(cfg);
   } catch (e) {
     console.error(e);
@@ -220,11 +247,12 @@ async function boot() {
   if (local) {
     setInterval(async () => {
       try {
-        const next = await loadConfig();
+        const next = await loadConfig(homeBase);
         if (next.signature === world.cfg.signature) return;
         const pose = nav.pose();
         build(next);
-        if (pose.mode === 'walk') nav.goTo(pose.x, pose.z, pose.yaw);
+        applyHomeMeta(next.home);
+        if (pose.mode === 'walk') nav.goTo(pose.x, pose.z, pose.yaw, pose.pitch);
         ui.toast('Reloaded from config');
       } catch (e) {
         ui.setProblems([e.message]);
@@ -235,6 +263,7 @@ async function boot() {
   // Small debugging / automation hook (used by tests and handy for AI-driven edits)
   window.home = {
     nav, camera, renderer,
+    home: () => homeId,
     cfg: () => world.cfg,
     goTo: (x, z, yaw, pitch) => nav.goTo(x, z, yaw, pitch),
     room: (id) => { const r = world.cfg.roomById[id]; if (r) nav.goTo(r.view.x, r.view.z, r.view.facing, r.view.pitch); return !!r; },
