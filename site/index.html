@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Our Home · 3D walkthrough</title>
+  <meta name="description" content="Walk through our 3-bedroom home in 3D — on a phone or a computer.">
+  <meta name="theme-color" content="#2b211b">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Our Home · 3D walkthrough">
+  <meta property="og:description" content="Take a walk through our 3-bedroom home in 3D. Works on phones and computers.">
+  <meta property="og:image" content="https://abeytr.github.io/home-plan-investigations/preview.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M8 30 32 10l24 20v24H40V38H24v16H8z' fill='%23b8743f'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.min.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="3D view of the home"></canvas>
+
+  <div id="loading" role="status">
+    <div class="spinner" aria-hidden="true"></div>
+    <div class="msg">Building the home…</div>
+  </div>
+  <div id="fade" aria-hidden="true"></div>
+
+  <div id="room" class="glass" aria-live="polite">
+    <span id="room-name"></span>
+    <span id="room-size"></span>
+  </div>
+
+  <canvas id="minimap" title="Open the floor plan (M)" aria-label="Floor plan — tap to open"></canvas>
+
+  <div id="problems" class="glass" hidden>
+    <button id="problems-toggle" type="button"><span id="problems-count"></span> ▾</button>
+    <ul id="problems-list"></ul>
+  </div>
+
+  <nav id="controls" aria-label="View controls">
+    <button id="btn-mode" class="glass btn" type="button" aria-label="Switch to dollhouse view">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20H3z"/><path d="M9 20v-6h6v6"/></svg>
+      <span>Dollhouse</span>
+    </button>
+    <button id="btn-share" class="glass btn" type="button" aria-label="Share a link to this view">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>
+      <span>Share</span>
+    </button>
+    <button id="btn-help" class="glass btn icon-only" type="button" aria-label="How to move around">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r=".6"/></svg>
+    </button>
+  </nav>
+
+  <div id="joystick" aria-label="Move joystick"><div id="knob"></div></div>
+  <div id="toast" role="status"></div>
+
+  <div id="plan" class="modal" hidden>
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2>Floor plan</h2>
+        <label class="check"><input id="plan-ids" type="checkbox"> item names</label>
+        <button id="plan-close" class="close" type="button" aria-label="Close floor plan">✕</button>
+      </div>
+      <div id="plan-body"><canvas id="plan-canvas"></canvas></div>
+      <p class="hint">Tap a room to jump there.</p>
+    </div>
+  </div>
+
+  <div id="help" class="modal" hidden>
+    <div class="sheet help">
+      <h2>Welcome in</h2>
+      <p class="lead" id="help-lead">You're standing outside the front door. Walk in when you're ready.</p>
+      <div class="help-grid">
+        <div class="only-touch">
+          <h3>On a phone</h3>
+          <ul>
+            <li><b>Drag</b> to look around</li>
+            <li><b>Tap the floor</b> to walk there</li>
+            <li>Or use the <b>joystick</b> (bottom left)</li>
+            <li>In Dollhouse: <b>drag</b> to spin, <b>pinch</b> to zoom, <b>tap</b> a room to go in</li>
+          </ul>
+        </div>
+        <div class="only-mouse">
+          <h3>With a mouse</h3>
+          <ul>
+            <li><b>Click and drag</b> to look around</li>
+            <li><b>Click the floor</b> to walk there</li>
+            <li><b>W A S D</b> / arrow keys to walk, scroll to step</li>
+            <li><b>V</b> toggles Dollhouse, <b>M</b> opens the floor plan</li>
+          </ul>
+        </div>
+      </div>
+      <p class="small">Tap the little map (top right) to jump to any room. <b>Share</b> copies a link to exactly what you're looking at.</p>
+      <button id="help-close" class="primary" type="button">Let's go</button>
+    </div>
+  </div>
+
+  <noscript><p class="noscript">This 3D walkthrough needs JavaScript.</p></noscript>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

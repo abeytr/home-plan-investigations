@@ -1,0 +1,72 @@
+{
+  "_about": "Every piece of furniture. Positions are in FEET, measured from the TOP-LEFT inside corner of the item's room (as the plan is drawn: entrance on the right). x = distance to the right, z = distance down. x/z is the CENTRE of the item. 'facing' = which way the item's front points: down | up | left | right, or degrees (0=down, 90=right, 180=up, 270=left). 'against' = top | bottom | left | right pushes the item's back flat against that wall of the room (then you only give the coordinate ALONG that wall, and facing defaults to pointing away from the wall). Optional: size [w,d,h], materials {part: name-or-#hex}, options {...}, elevation, hidden. Types and parts: catalog.json. Run: python3 tools/check_layout.py",
+  "items": [
+    { "id": "living.sofa",             "type": "sofa",         "room": "living",   "x": 10.7,  "against": "top" },
+    { "id": "living.sideTable.left",   "type": "sideTable",    "room": "living",   "x": 6.25,  "against": "top", "options": { "lamp": true } },
+    { "id": "living.sideTable.right",  "type": "sideTable",    "room": "living",   "x": 15.15, "against": "top", "options": { "lamp": true } },
+    { "id": "living.armchair.left",    "type": "armchair",     "room": "living",   "x": 6.4,   "z": 4.6, "facing": "right" },
+    { "id": "living.armchair.right",   "type": "armchair",     "room": "living",   "x": 14.9,  "z": 4.6, "facing": "left" },
+    { "id": "living.rug",              "type": "rug",          "room": "living",   "x": 10.7,  "z": 4.7, "size": [8.0, 5.5, 0.03] },
+    { "id": "living.coffeeTable",      "type": "coffeeTable",  "room": "living",   "x": 10.7,  "z": 5.2 },
+    { "id": "living.tvUnit",           "type": "tvUnit",       "room": "living",   "x": 13.9,  "against": "bottom" },
+    { "id": "living.desk",             "type": "desk",         "room": "living",   "x": 7.9,   "against": "bottom" },
+    { "id": "living.deskChair",        "type": "officeChair",  "room": "living",   "x": 7.5,   "z": 8.5, "facing": 20 },
+    { "id": "living.fan",              "type": "ceilingFan",   "room": "living",   "x": 10.7,  "z": 5.2 },
+
+    { "id": "dining.table",            "type": "diningTable",  "room": "dining",   "x": 5.45,  "z": 5.6, "options": { "chairs": 6 } },
+    { "id": "dining.pendant",          "type": "pendantLight", "room": "dining",   "x": 5.45,  "z": 5.6 },
+
+    { "id": "kitchen.counter.back",    "type": "counter",      "room": "kitchen",  "x": 2.55,  "against": "top",  "size": [5.1, 2.0, 2.85] },
+    { "id": "kitchen.counter.side",    "type": "counter",      "room": "kitchen",  "z": 6.55,  "against": "left", "size": [9.1, 2.0, 2.85] },
+    { "id": "kitchen.sink",            "type": "sink",         "room": "kitchen",  "x": 3.6,   "z": 1.05, "facing": "down" },
+    { "id": "kitchen.hob",             "type": "hob",          "room": "kitchen",  "x": 1.05,  "z": 6.0,  "facing": "right" },
+    { "id": "kitchen.fridge",          "type": "fridge",       "room": "kitchen",  "z": 9.8,   "against": "right" },
+
+    { "id": "utility.washer",          "type": "washingMachine", "room": "utility", "z": 1.0,  "against": "right" },
+
+    { "id": "bedroom1.bed",            "type": "bed",          "room": "bedroom1", "x": 7.45,  "against": "top" },
+    { "id": "bedroom1.sideTable.left", "type": "sideTable",    "room": "bedroom1", "x": 4.0,   "against": "top" },
+    { "id": "bedroom1.sideTable.right","type": "sideTable",    "room": "bedroom1", "x": 10.9,  "against": "top" },
+    { "id": "bedroom1.wardrobe",       "type": "wardrobe",     "room": "bedroom1", "x": 11.4,  "against": "bottom", "size": [7.2, 2.0, 7.5] },
+    { "id": "bedroom1.curtains",       "type": "curtains",     "room": "bedroom1", "z": 4.5,   "against": "right", "size": [7.0, 0.35, 8.5] },
+    { "id": "bedroom1.fan",            "type": "ceilingFan",   "room": "bedroom1", "x": 7.45,  "z": 5.2 },
+
+    { "id": "dress1.dressingTable",    "type": "dressingTable","room": "dress1",   "x": 5.15,  "against": "bottom", "size": [3.8, 1.5, 2.6] },
+    { "id": "dress1.stool",            "type": "stool",        "room": "dress1",   "x": 5.15,  "z": 2.4 },
+
+    { "id": "toilet1.washbasin",       "type": "washbasin",    "room": "toilet1",  "x": 1.1,   "against": "bottom" },
+    { "id": "toilet1.wc",              "type": "wc",           "room": "toilet1",  "x": 3.8,   "against": "bottom" },
+    { "id": "toilet1.shower",          "type": "shower",       "room": "toilet1",  "z": 2.08,  "against": "right", "size": [4.17, 2.0, 6.8] },
+
+    { "id": "toilet2.wc",              "type": "wc",           "room": "toilet2",  "x": 3.3,   "against": "bottom" },
+    { "id": "toilet2.washbasin",       "type": "washbasin",    "room": "toilet2",  "x": 5.6,   "against": "bottom" },
+    { "id": "toilet2.shower",          "type": "shower",       "room": "toilet2",  "z": 2.25,  "against": "left",  "size": [4.5, 2.0, 6.8] },
+
+    { "id": "toilet3.washbasin",       "type": "washbasin",    "room": "toilet3",  "x": 1.1,   "against": "top" },
+    { "id": "toilet3.wc",              "type": "wc",           "room": "toilet3",  "x": 3.7,   "against": "top" },
+    { "id": "toilet3.shower",          "type": "shower",       "room": "toilet3",  "z": 2.25,  "against": "right", "size": [4.5, 2.0, 6.8] },
+
+    { "id": "bedroom2.bed",            "type": "bed",          "room": "bedroom2", "z": 6.0,   "against": "right", "size": [4.9, 6.6, 2.0] },
+    { "id": "bedroom2.sideTable.top",  "type": "sideTable",    "room": "bedroom2", "z": 2.7,   "against": "right", "size": [1.5, 1.5, 1.9] },
+    { "id": "bedroom2.sideTable.bottom","type": "sideTable",   "room": "bedroom2", "z": 9.25,  "against": "right", "size": [1.5, 1.5, 1.9] },
+    { "id": "bedroom2.wardrobe",       "type": "wardrobe",     "room": "bedroom2", "x": 7.4,   "against": "bottom" },
+    { "id": "bedroom2.dressingTable",  "type": "dressingTable","room": "bedroom2", "x": 1.85,  "against": "bottom", "size": [3.3, 1.5, 2.6] },
+    { "id": "bedroom2.stool",          "type": "stool",        "room": "bedroom2", "x": 1.85,  "z": 9.55 },
+    { "id": "bedroom2.curtains",       "type": "curtains",     "room": "bedroom2", "z": 6.7,   "against": "left", "size": [6.5, 0.35, 8.5] },
+    { "id": "bedroom2.fan",            "type": "ceilingFan",   "room": "bedroom2", "x": 5.5,   "z": 6.0 },
+
+    { "id": "bedroom3.bed",            "type": "bed",          "room": "bedroom3", "x": 6.4,   "against": "bottom" },
+    { "id": "bedroom3.sideTable.left", "type": "sideTable",    "room": "bedroom3", "x": 2.95,  "against": "bottom" },
+    { "id": "bedroom3.sideTable.right","type": "sideTable",    "room": "bedroom3", "x": 9.85,  "against": "bottom" },
+    { "id": "bedroom3.wardrobe",       "type": "wardrobe",     "room": "bedroom3", "x": 9.3,   "against": "top", "size": [7.4, 2.0, 7.5] },
+    { "id": "bedroom3.curtains",       "type": "curtains",     "room": "bedroom3", "z": 7.08,  "against": "right", "size": [7.0, 0.35, 8.5] },
+    { "id": "bedroom3.fan",            "type": "ceilingFan",   "room": "bedroom3", "x": 6.4,   "z": 5.6 },
+
+    { "id": "balcony1.plant.a",        "type": "plant",        "room": "balcony1", "x": 0.85,  "z": 0.85 },
+    { "id": "balcony1.plant.b",        "type": "plant",        "room": "balcony1", "x": 0.85,  "z": 8.2, "size": [1.2, 1.2, 2.4] },
+    { "id": "balcony2.plant",          "type": "plant",        "room": "balcony2", "x": 0.85,  "z": 8.2 },
+
+    { "id": "corridor.doormat",        "type": "rug",          "room": "corridor", "x": 1.25,  "z": 14.5, "facing": "right", "size": [3.2, 2.0, 0.04], "options": { "pattern": "border" }, "materials": { "primary": "coir", "secondary": "rug-dark" } },
+    { "id": "corridor.plant",          "type": "plant",        "room": "corridor", "x": 7.1,   "z": 10.6 }
+  ]
+}
