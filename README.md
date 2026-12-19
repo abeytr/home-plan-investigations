@@ -10,7 +10,7 @@ modern browser, on phones and computers, with nothing to install.
 | | Computer | Phone / tablet |
 |---|---|---|
 | Look around | Drag with the mouse | Drag with a finger |
-| Walk somewhere | Click the floor | Tap the floor |
+| Walk | Click the floor to take a step toward it (click again to keep going) | Tap the floor to take a step |
 | Walk freely | `W` `A` `S` `D` or arrow keys (`Q`/`E` to turn), mouse wheel to step | Joystick, bottom left |
 | Overview | **Dollhouse** button, then drag to spin, scroll to zoom, click a room to go in | **Dollhouse** button, then drag, pinch, tap a room |
 | Jump to a room | Click the mini-map (or press `M`) and pick a room | Tap the mini-map |

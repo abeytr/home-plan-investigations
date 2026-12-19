@@ -160,6 +160,34 @@ export const BUILDERS = {
 
   armchair(k, w, d, h, o) { BUILDERS.sofa(k, w, d, h, { ...o, seats: 1 }); },
 
+  // Low wooden day-bed: turned legs, a plinth frame, a thick mattress, back cushions leaning on the wall
+  // behind it and a round bolster at each end. Height h = top of the back cushions.
+  diwan(k, w, d, h, o) {
+    const legH = 0.42, frameH = 0.42, matH = 0.48;
+    const frameTop = legH + frameH, seat = frameTop + matH;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      k.cyl('legs', 0.1, 0.075, legH, sx * (w / 2 - 0.22), legH / 2, sz * (d / 2 - 0.22), 12);
+    }
+    k.rbox('frame', w, frameH, d, 0.05, 0, legH + frameH / 2, 0);
+    k.box('frame', w + 0.06, 0.07, d + 0.06, 0, frameTop - 0.035, 0);
+    k.rbox('mattress', w - 0.12, matH, d - 0.1, 0.14, 0, frameTop + matH / 2, 0);
+    const r = 0.36;
+    const bolsters = o.bolsters !== false;
+    const inner = w - (bolsters ? 4 * r + 0.25 : 0.2);
+    const n = Math.max(1, Math.round(o.cushions ?? 3));
+    const cw = inner / n, ch = Math.max(0.7, Math.min(1.6, h - seat));
+    for (let i = 0; i < n; i++) {
+      const cx = -inner / 2 + cw * (i + 0.5);
+      k.rbox('cushions', cw - 0.08, ch, 0.42, 0.18, cx, seat + ch / 2 - 0.06, -d / 2 + 0.3, { rx: -0.14 });
+    }
+    if (bolsters) {
+      for (const sx of [-1, 1]) {
+        k.cyl('bolsters', r, r, d - 0.45, sx * (w / 2 - r - 0.1), seat + r - 0.06, 0.08, 22, { rx: Math.PI / 2 });
+        for (const sz of [-1, 1]) k.cyl('frame', r * 0.55, r * 0.55, 0.03, sx * (w / 2 - r - 0.1), seat + r - 0.06, 0.08 + sz * (d - 0.45) / 2, 18, { rx: Math.PI / 2 });
+      }
+    }
+  },
+
   coffeeTable(k, w, d, h) {
     k.box('top', w, 0.12, d, 0, h - 0.06, 0);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('frame', 0.16, h - 0.12, 0.16, sx * (w / 2 - 0.18), (h - 0.12) / 2, sz * (d / 2 - 0.18));

@@ -96,6 +96,12 @@ export function buildStructure(cfg, lib) {
   const floors = new Batcher();
   const ceilings = new Batcher();
   const colliders = [];
+  const doorMeshes = [];   // hinged leaves, so clicking a door aims at it rather than the floor behind
+  const PT = (wall, a, t) => (wall.horizontal ? [a, t] : [t, a]);
+  const rectOf = (wall, a1, a2, t1, t2) => {
+    const [x1, z1] = PT(wall, a1, t1), [x2, z2] = PT(wall, a2, t2);
+    return { x1: Math.min(x1, x2), z1: Math.min(z1, z2), x2: Math.max(x1, x2), z2: Math.max(z1, z2) };
+  };
   const doors = [];
   const ceilingGroup = new THREE.Group();
   ceilingGroup.name = 'ceilings';
@@ -305,6 +311,18 @@ export function buildStructure(cfg, lib) {
     const current = state === 'open' ? 1 : 0;
     pivot.rotation.y = base + open * current;
     dynamic.add(pivot);
+    leaf.userData.kind = 'door';
+    leaf.userData.doorId = o.id;
+    doorMeshes.push(leaf);
+    // Collisions: a closed door blocks its opening. An open (or automatic) door's leaf is solid where it
+    // rests, so you can't walk through it.
+    if (state === 'closed') colliders.push({ ...rectOf(wall, o.start, o.end, wall.t1, wall.t2), door: o.id });
+    else {
+      const ang = base + open;
+      const ex = hx + Math.cos(ang) * L, ez = hz - Math.sin(ang) * L;
+      const ht = th / 2 + 0.02;
+      colliders.push({ x1: Math.min(hx, ex) - ht, z1: Math.min(hz, ez) - ht, x2: Math.max(hx, ex) + ht, z2: Math.max(hz, ez) + ht, door: o.id });
+    }
     const [cx, cz] = wall.horizontal ? [o.center, (wall.t1 + wall.t2) / 2] : [(wall.t1 + wall.t2) / 2, o.center];
     doors.push({ id: o.id, pivot, base, open, state, current, target: current, x: cx, z: cz });
   }
@@ -320,6 +338,8 @@ export function buildStructure(cfg, lib) {
       { a: open ? o.end - pw - 0.02 : o.start, t: tm - 0.05 },
       { a: o.end - pw, t: tm + 0.05 },
     ];
+    // the glass panels are solid: only the open half of the opening can be walked through
+    colliders.push({ ...rectOf(wall, open ? o.end - pw - 0.02 : o.start, o.end, tm - 0.12, tm + 0.12), door: o.id });
     for (const p of panels) {
       const a1 = p.a, a2 = p.a + pw, y1 = 0.06, y2 = o.head - fb;
       box(frameMat, a1, a2, p.t - 0.04, p.t + 0.04, y1, y1 + fb);
@@ -366,7 +386,7 @@ export function buildStructure(cfg, lib) {
   const xs = [...cfg.rooms, ...cfg.walls].flatMap((r) => [r.x1, r.x2]);
   const zs = [...cfg.rooms, ...cfg.walls].flatMap((r) => [r.z1, r.z2]);
   const bounds = { x1: Math.min(...xs) - 0.5, x2: Math.max(...xs) + 0.5, z1: Math.min(...zs) - 0.5, z2: Math.max(...zs) + 0.5 };
-  return { group, ceilingGroup, floorMeshes, doors, colliders, bounds };
+  return { group, ceilingGroup, floorMeshes, doorMeshes, doors, colliders, bounds };
 }
 
 export function buildEnvironment(cfg) {

@@ -30,7 +30,8 @@ recipes.
    `finishes.json` rather than scattering raw hex values, unless it's a one-off.
 4. **Always run `python3 tools/check_layout.py` after editing config** and fix everything it reports:
    furniture outside its room or inside a wall, overlapping solid items, blocked doorways, unknown names.
-   `--summary` prints the world footprint of every item, which helps with placement.
+   `--summary` prints the world footprint of every item, which helps with placement. The deploy runs
+   `--strict`, so a warning will stop the site from publishing.
 5. Keep the JSON valid and keep the existing formatting style: one item per line in `furniture.json`.
 6. Don't add build steps, package managers or CDNs. The site is plain ES modules plus a vendored three.js in
    `site/vendor/three/`, served as static files.

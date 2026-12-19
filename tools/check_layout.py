@@ -4,9 +4,11 @@
 Usage:
     python3 tools/check_layout.py            # errors + warnings
     python3 tools/check_layout.py --summary  # also print every room and its items (world footprints)
+    python3 tools/check_layout.py --strict   # warnings count as failures too (used by the Pages deploy)
 
-Exit code 1 if there are errors (things that will break or misplace the 3D model).
-Warnings are layout smells: furniture outside its room, overlapping, or blocking a doorway.
+Exit code 1 if there are errors (things that will break or misplace the 3D model), or, with --strict,
+any warnings. Warnings are layout problems: furniture outside its room, overlapping, blocking a doorway
+or in the way of a door as it swings open.
 
 The placement maths here mirrors site/src/config.js — keep them in sync.
 """
@@ -77,6 +79,46 @@ def rect_ok(rect, where):
     return True
 
 
+def extra_extent(type_name, options):
+    """Parts that stick out beyond an item's [width, depth] box: dining chairs around a table.
+    Returns (left, right, back, front) in feet. Mirrors extraExtent() in site/src/config.js."""
+    if type_name == "diningTable":
+        n = max(0, int(options.get("chairs", 6) or 0))
+        ends = 2 if n >= 6 else 0
+        back = (n - ends) // 2
+        front = n - ends - back
+        reach = 1.05
+        return (reach if ends else 0, reach if ends else 0, reach if back else 0, reach if front else 0)
+    return (0, 0, 0, 0)
+
+
+def footprint(wx, wz, w, d, deg, ext=(0, 0, 0, 0)):
+    """World-space bounding box of an item's (possibly rotated) box plus any extra extent."""
+    left, right, back, front = ext
+    t = math.radians(deg)
+    c, s = math.cos(t), math.sin(t)
+    pts = [(-w / 2 - left, -d / 2 - back), (w / 2 + right, -d / 2 - back), (w / 2 + right, d / 2 + front), (-w / 2 - left, d / 2 + front)]
+    xs = [x * c + z * s for x, z in pts]
+    zs = [-x * s + z * c for x, z in pts]
+    return [wx + min(xs), wz + min(zs), wx + max(xs), wz + max(zs)]
+
+
+def covered_by_rooms(fp, rooms):
+    """True if every sample point of the footprint (inset by EPS) lies inside some room."""
+    x1, z1, x2, z2 = fp[0] + EPS, fp[1] + EPS, fp[2] - EPS, fp[3] - EPS
+    nx, nz = max(1, math.ceil((x2 - x1) / 0.5)), max(1, math.ceil((z2 - z1) / 0.5))
+    for i in range(nx + 1):
+        for j in range(nz + 1):
+            x, z = x1 + (x2 - x1) * i / nx, z1 + (z2 - z1) * j / nz
+            if not any(in_rect(x, z, r["rect"]) for r in rooms.values()):
+                return False
+    return True
+
+
+def in_fp(x, z, fp):
+    return fp[0] < x < fp[2] and fp[1] < z < fp[3]
+
+
 def overlap(a, b, tol=EPS):
     return a[0] < b[2] - tol and b[0] < a[2] - tol and a[1] < b[3] - tol and b[1] < a[3] - tol
 
@@ -120,6 +162,8 @@ def main():
             walls[wid] = w
 
     openings = []
+
+    swings = []
     spans = []
     seen = set()
     for o in structure.get("openings", []):
@@ -155,6 +199,23 @@ def main():
                 err(f"door '{oid}': opensInto '{into}' is not a room id")
             if o.get("hinge", "start") not in ("start", "end"):
                 err(f"door '{oid}': hinge must be 'start' or 'end'")
+            elif into in rooms and o.get("state", "open") != "closed":
+                # The leaf sweeps a quarter circle into the 'opensInto' room. Mirrors buildDoor() in
+                # structure.js: hinge 0.05 ft in from the jamb, at the room-side face of the wall, leaf
+                # (width - 0.1) long, swinging 0..88 degrees away from the opening's far jamb.
+                L, ix1, iz1, ix2, iz2 = width - 0.1, *rooms[into]["rect"]
+                hinge_start = o.get("hinge", "start") == "start"
+                a = s + 0.05 if hinge_start else e - 0.05
+                along = 1 if hinge_start else -1          # closed leaf points from the hinge toward +along
+                if horizontal:
+                    side = 1 if (iz1 + iz2) / 2 > (z1 + z2) / 2 else -1
+                    pivot = (a, (z2 if side > 0 else z1) - side * 0.085)
+                    axes = ((along, 0), (0, side))       # (closed direction, opening direction)
+                else:
+                    side = 1 if (ix1 + ix2) / 2 > (x1 + x2) / 2 else -1
+                    pivot = ((x2 if side > 0 else x1) - side * 0.085, a)
+                    axes = ((0, along), (side, 0))
+                swings.append((oid, pivot, axes, L, head))
         if kind in ("door", "sliding") and o.get("state", "open") not in ("open", "closed", "auto"):
             err(f"opening '{oid}': state must be open | closed | auto")
         # footprint of the doorway plus a clearance zone on both sides (for "blocking" checks)
@@ -200,11 +261,17 @@ def main():
         if not HEX.match(str(m.get("color", ""))):
             err(f"material '{name}': color must be #rrggbb")
     defaults = finishes.get("defaults", {})
-    for rid, rf in finishes.get("rooms", {}).items():
+    room_finishes = finishes.get("rooms", {})
+    for rid in room_finishes:
         if rid not in rooms:
             err(f"finishes.rooms has '{rid}' but there is no such room in structure.json")
+    for key, pool in (("exterior", paints), ("wallTop", paints), ("threshold", surfaces), ("doorLeaf", materials),
+                      ("doorTrim", materials), ("windowFrame", materials), ("parapetRail", materials)):
+        check_ref(defaults.get(key), pool, f"finishes.defaults.{key}")
+    for rid in rooms:
+        rf = room_finishes.get(rid, {})
         merged = {**defaults, **rf}
-        check_ref(merged.get("floor"), surfaces, f"finishes.rooms.{rid}.floor", allow_hex=False)
+        check_ref(merged.get("floor"), surfaces, f"finishes.rooms.{rid}.floor")
         check_ref(merged.get("walls"), paints, f"finishes.rooms.{rid}.walls")
         check_ref(merged.get("ceiling"), paints, f"finishes.rooms.{rid}.ceiling")
         for side, paint in (rf.get("accentWalls") or {}).items():
@@ -213,13 +280,16 @@ def main():
             check_ref(paint, paints, f"finishes.rooms.{rid}.accentWalls.{side}")
         dado = merged.get("dado")
         if dado:
-            check_ref(dado.get("surface"), surfaces, f"finishes.rooms.{rid}.dado.surface", allow_hex=False)
+            check_ref(dado.get("surface"), surfaces, f"finishes.rooms.{rid}.dado.surface")
         sk = merged.get("skirting")
         if sk:
             check_ref(sk.get("material"), materials, f"finishes.rooms.{rid}.skirting.material")
 
     # ---- furniture
     types = catalog.get("types", {})
+    for tname, t in types.items():
+        for part, ref in (t.get("parts") or {}).items():
+            check_ref(ref, materials, f"catalog type '{tname}' part '{part}'")
     placed = []
     ids = set()
     for item in furniture.get("items", []):
@@ -257,29 +327,36 @@ def main():
         rx1, rz1, rx2, rz2 = room["rect"]
         rw, rd = rx2 - rx1, rz2 - rz1
         hx, hz = half_extents(size[0], size[1], deg)
-        x, z = item.get("x"), item.get("z")
-        if against in ("top", "bottom"):
-            if x is None:
-                err(f"{where}: against '{against}' needs x (position along that wall)")
-                continue
-            z = hz if against == "top" else rd - hz
-        elif against in ("left", "right"):
-            if z is None:
-                err(f"{where}: against '{against}' needs z (position along that wall)")
-                continue
-            x = hx if against == "left" else rw - hx
-        elif x is None or z is None:
-            err(f"{where}: needs both x and z (or use 'against')")
+        # like config.js: a missing coordinate means "the middle of the room"; 'against' sets the other one
+        x = item.get("x", rw / 2)
+        z = item.get("z", rd / 2)
+        for key in ("x", "z"):
+            if key in item and not isinstance(item[key], (int, float)):
+                err(f"{where}: {key} must be a number of feet")
+        if not isinstance(x, (int, float)) or not isinstance(z, (int, float)):
             continue
+        if against == "top":
+            z = hz
+        elif against == "bottom":
+            z = rd - hz
+        elif against == "left":
+            x = hx
+        elif against == "right":
+            x = rw - hx
         wx, wz = rx1 + x, rz1 + z
-        fp = [wx - hx, wz - hz, wx + hx, wz + hz]
+        opts = {**(t.get("options") or {}), **(item.get("options") or {})}
+        fp = footprint(wx, wz, size[0], size[1], deg, extra_extent(item["type"], opts))
         if item.get("hidden"):
             continue
-        if not (fp[0] >= rx1 - EPS and fp[1] >= rz1 - EPS and fp[2] <= rx2 + EPS and fp[3] <= rz2 + EPS):
-            warn(f"{where}: footprint {fmt(fp)} goes outside room '{room['id']}' {fmt(room['rect'])}")
+        if not in_rect(wx, wz, room["rect"]):
+            warn(f"{where}: its centre ({wx:.2f}, {wz:.2f}) is outside room '{room['id']}' {fmt(room['rect'])}")
+        elif not covered_by_rooms(fp, rooms):
+            # spilling across an open boundary into the next room (e.g. dining chairs into the living
+            # area) is fine; walls and doorways are checked separately below
+            warn(f"{where}: footprint {fmt(fp)} goes outside the floor area of room '{room['id']}' {fmt(room['rect'])}")
         placed.append({"id": iid, "type": item["type"], "room": room["id"], "fp": fp, "solid": t.get("solid", False),
                        "mount": t.get("mount", "floor"), "elev": item.get("elevation", t.get("elevation", 0)),
-                       "local": (x, z), "facing": deg})
+                       "local": (x, z), "facing": deg, "h": size[2] if isinstance(size, list) and len(size) == 3 else 0})
 
     floor_solids = [p for p in placed if p["solid"] and p["mount"] == "floor" and p["elev"] < 2]
     for i, a in enumerate(floor_solids):
@@ -292,6 +369,23 @@ def main():
         for wid, w in walls.items():
             if overlap(a["fp"], w["rect"], tol=0.02):
                 warn(f"item '{a['id']}' pokes into wall '{wid}'")
+
+    # sweep every swinging door leaf from closed to open (every 4 degrees, points every 0.2 ft along the
+    # leaf, inset a little for the leaf's thickness) and flag anything the leaf would hit on the way
+    for oid, pivot, ((cx, cz), (ox, oz)), L, head in swings:
+        hit = set()
+        for step in range(0, 23):
+            ang = math.radians(min(88, step * 4))
+            dx, dz = cx * math.cos(ang) + ox * math.sin(ang), cz * math.cos(ang) + oz * math.sin(ang)
+            n = int(L / 0.2) + 1
+            for k in range(1, n + 1):
+                px, pz = pivot[0] + dx * L * k / n, pivot[1] + dz * L * k / n
+                for p in placed:
+                    if p["id"] in hit or p["mount"] != "floor" or p["h"] + p["elev"] <= 0.1 or p["elev"] >= head:
+                        continue
+                    if in_fp(px, pz, [p["fp"][0] + 0.03, p["fp"][1] + 0.03, p["fp"][2] - 0.03, p["fp"][3] - 0.03]):
+                        hit.add(p["id"])
+                        warn(f"item '{p['id']}' is in the way of door '{oid}' as it swings open")
 
     return report(summary, rooms, placed)
 
@@ -320,7 +414,12 @@ def report(summary, rooms, placed):
         print(f"OK with {len(warnings)} warning(s).")
     else:
         print(f"{len(errors)} error(s), {len(warnings)} warning(s).")
-    return 1 if errors else 0
+    if errors:
+        return 1
+    if warnings and "--strict" in sys.argv:
+        print("(--strict: warnings count as failures)")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

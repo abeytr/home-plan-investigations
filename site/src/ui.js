@@ -16,14 +16,21 @@ export class UI {
     $('btn-help').addEventListener('click', () => this.showHelp(true));
     $('help-close').addEventListener('click', () => this.showHelp(false));
     $('minimap').addEventListener('click', () => this.openPlan());
+    $('minimap').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.openPlan(); } });
+    for (const id of ['plan', 'help']) {
+      // click on the dimmed backdrop (outside the sheet) closes the dialog
+      $(id).addEventListener('click', (e) => { if (e.target === e.currentTarget) this.closeModal(id); });
+    }
     $('plan-close').addEventListener('click', () => this.closePlan());
     $('plan-ids').addEventListener('change', (e) => { this.showIds = e.target.checked; this.drawPlan(); });
     $('plan-canvas').addEventListener('click', (e) => this.planClick(e));
     $('problems-toggle').addEventListener('click', () => $('problems').classList.toggle('open'));
     window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape') { this.closeAll(); return; }
+      if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
+      if (e.code === 'KeyM') { if (!$('plan').hidden) this.closePlan(); else if (!this.modalOpen()) this.openPlan(); return; }
+      if (this.modalOpen()) return; // no moving or switching views behind an open dialog
       if (e.code === 'KeyV') this.onToggleMode();
-      if (e.code === 'KeyM') ($('plan').hidden ? this.openPlan() : this.closePlan());
-      if (e.code === 'Escape') { this.closePlan(); this.showHelp(false); }
     });
     window.addEventListener('resize', () => {
       if (this.cfg) this.mini = this.renderStatic(window.innerWidth < 600 ? 112 : 168, false);
@@ -163,9 +170,56 @@ export class UI {
     }
   }
 
+  // ---------- dialogs ----------
+  // While a dialog is open the rest of the page is inert (not focusable or clickable), focus moves into
+  // the dialog, and it goes back to whatever had it when the dialog closes.
+  modalOpen() { return !$('plan').hidden || !$('help').hidden; }
+
+  openModal(id, focusId) {
+    if (!$(id).hidden) return;
+    this.closeAll();
+    this.lastFocus = document.activeElement;
+    $(id).hidden = false;
+    for (const el of document.body.children) if (el.id !== id && el.tagName !== 'SCRIPT') el.inert = true;
+    this.nav.keys.clear(); this.nav.joy.x = this.nav.joy.y = 0;
+    requestAnimationFrame(() => $(focusId)?.focus());
+  }
+
+  closeModal(id) {
+    if ($(id).hidden) return;
+    $(id).hidden = true;
+    if (id === 'help') try { localStorage.setItem('home-help-seen', '1'); } catch { /* private mode */ }
+    if (!this.modalOpen()) {
+      for (const el of document.body.children) el.inert = false;
+      const f = this.lastFocus;
+      this.lastFocus = null;
+      if (f && f.isConnected && f !== document.body) f.focus();
+    }
+  }
+
+  closeAll() { this.closeModal('plan'); this.closeModal('help'); }
+
   // ---------- full plan overlay ----------
-  openPlan() { $('plan').hidden = false; this.drawPlan(); }
-  closePlan() { $('plan').hidden = true; }
+  openPlan() { this.openModal('plan', 'plan-sheet'); this.renderRoomChips(); this.drawPlan(); }
+  closePlan() { this.closeModal('plan'); }
+
+  renderRoomChips() {
+    const box = $('plan-rooms');
+    if (box.dataset.sig === this.cfg.signature) return;
+    box.dataset.sig = this.cfg.signature;
+    box.replaceChildren(...this.cfg.rooms.map((r) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = r.name.replace(' (outside)', '');
+      b.addEventListener('click', () => this.jumpTo(r));
+      return b;
+    }));
+  }
+
+  jumpTo(room) {
+    this.closePlan();
+    this.fade(() => this.nav.goTo(room.view.x, room.view.z, room.view.facing, room.view.pitch));
+  }
 
   drawPlan() {
     const box = $('plan-body').getBoundingClientRect();
@@ -187,9 +241,7 @@ export class UI {
     const x = this.bounds.x1 + (e.clientX - r.left) / this.plan.s;
     const z = this.bounds.z1 + (e.clientY - r.top) / this.plan.s;
     const room = this.cfg.roomAt(x, z);
-    if (!room) return;
-    this.closePlan();
-    this.fade(() => this.nav.goTo(room.view.x, room.view.z, room.view.facing, room.view.pitch));
+    if (room) this.jumpTo(room);
   }
 
   // ---------- joystick ----------
@@ -223,10 +275,7 @@ export class UI {
     document.body.classList.toggle('dollhouse', dh);
   }
 
-  showHelp(show) {
-    $('help').hidden = !show;
-    if (!show) try { localStorage.setItem('home-help-seen', '1'); } catch { /* private mode */ }
-  }
+  showHelp(show) { if (show) this.openModal('help', 'help-sheet'); else this.closeModal('help'); }
 
   maybeShowHelp(sharedLink = false) {
     if (sharedLink) $('help-lead').textContent = 'Someone shared this spot with you. Look around, then wander anywhere in the home.';

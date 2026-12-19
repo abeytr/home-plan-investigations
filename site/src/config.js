@@ -32,6 +32,27 @@ export function halfExtents(w, d, deg) {
   return [(w * c + d * s) / 2, (w * s + d * c) / 2];
 }
 
+// Parts that stick out beyond an item's [width, depth] box — dining chairs around a table.
+// Returns [left, right, back, front] in feet. Mirrors extra_extent() in tools/check_layout.py.
+export function extraExtent(type, options) {
+  if (type === 'diningTable') {
+    const n = Math.max(0, Math.floor(options.chairs ?? 6));
+    const ends = n >= 6 ? 2 : 0;
+    const back = Math.floor((n - ends) / 2), front = n - ends - back;
+    const reach = 1.05; // matches the chair offset in furniture.js diningTable()
+    return [ends ? reach : 0, ends ? reach : 0, back ? reach : 0, front ? reach : 0];
+  }
+  return [0, 0, 0, 0];
+}
+
+// World-space bounding box of an item's rotated box plus its extra extent.
+export function footprintOf(wx, wz, w, d, deg, [l, r, b, f] = [0, 0, 0, 0]) {
+  const t = (deg * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+  const pts = [[-w / 2 - l, -d / 2 - b], [w / 2 + r, -d / 2 - b], [w / 2 + r, d / 2 + f], [-w / 2 - l, d / 2 + f]];
+  const xs = pts.map(([x, z]) => x * c + z * s), zs = pts.map(([x, z]) => -x * s + z * c);
+  return [wx + Math.min(...xs), wz + Math.min(...zs), wx + Math.max(...xs), wz + Math.max(...zs)];
+}
+
 function resolve(raw) {
   const problems = [];
   const { structure, finishes, furniture, catalog } = raw;
@@ -56,7 +77,8 @@ function resolve(raw) {
       view: { x: view.x, z: view.z, facing: facingDegrees(view.facing, 0), pitch: Number(view.pitch) || 0 },
     };
   });
-  const roomById = Object.fromEntries(rooms.map((r) => [r.id, r]));
+  // null prototype: a URL like #room=constructor must not find Object.prototype.constructor
+  const roomById = Object.assign(Object.create(null), Object.fromEntries(rooms.map((r) => [r.id, r])));
 
   const walls = (structure.walls || []).map((w) => {
     const [x1, z1, x2, z2] = w.rect;
@@ -95,12 +117,13 @@ function resolve(raw) {
     const wx = room.x1 + x, wz = room.z1 + z;
     const mount = type.mount || 'floor';
     const elevation = it.elevation ?? type.elevation ?? (mount === 'ceiling' ? settings.ceilingHeight - size[2] : 0);
+    const options = { ...(type.options || {}), ...(it.options || {}) };
     items.push({
       id: it.id, type: it.type, room: room.id, x: wx, z: wz, deg, rotation: (deg * Math.PI) / 180,
       size, elevation, mount, solid: !!type.solid,
       parts: { ...(type.parts || {}), ...(it.materials || {}) },
-      options: { ...(type.options || {}), ...(it.options || {}) },
-      footprint: [wx - hx, wz - hz, wx + hx, wz + hz],
+      options,
+      footprint: footprintOf(wx, wz, size[0], size[1], deg, extraExtent(it.type, options)),
     });
   }
 

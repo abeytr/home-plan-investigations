@@ -15,6 +15,7 @@ After any edit, run the checker. It catches typos, bad references, overlapping f
 ```sh
 python3 tools/check_layout.py            # validate everything
 python3 tools/check_layout.py --summary  # also print where every item ends up
+python3 tools/check_layout.py --strict   # treat warnings as failures (this is what the deploy runs)
 ```
 
 ## Preview locally
@@ -29,7 +30,7 @@ so you can keep the page open while you edit. On any other host, add `?live` to 
 If something in the config is wrong, a small "problems" panel appears in the corner and lists it.
 
 Open the floor plan (click the mini-map, or press `M`) and tick **item names** to see the `id` of every piece
-of furniture. That's the name to use when asking an AI to "move `living.desk` next to the window".
+of furniture. That's the name to use when asking an AI to "move `living.diwan` to the other wall".
 
 ---
 
@@ -72,7 +73,7 @@ There are three kinds of named finish:
 | `materials` | Furniture, doors, window frames, fittings | `"wood-dark": { "color": "#4b2e1e", "texture": "wood", "roughness": 0.55 }` |
 
 **Anywhere a paint, surface or material name is expected, you can also put a raw hex colour** such as
-`"#7a4f31"`.
+`"#7a4f31"` (a hex floor is a plain, untextured colour).
 
 ### Surfaces (floors and wall tiles)
 
@@ -150,7 +151,7 @@ utility and balconies.
 | `type` | yes | A type from `catalog.json` (`bed`, `sofa`, `wardrobe`, …) |
 | `room` | yes | Room id. Coordinates below are relative to this room. |
 | `x`, `z` | no | Position of the item's **centre**, in feet, measured from the room's inner **top-left** corner. `x` runs right, `z` runs down. Default: centre of the room. |
-| `against` | no | `top`, `bottom`, `left` or `right`. Pushes the item's back flat against that wall and turns it to face into the room. The coordinate across that wall is then ignored; use the other one to slide the item along the wall. |
+| `against` | no | `top`, `bottom`, `left` or `right`. Pushes the item's back flat against that wall and turns it to face into the room. The coordinate across that wall is then ignored; use the other one to slide the item along the wall (`x` for `top`/`bottom`, `z` for `left`/`right`). |
 | `facing` | no | Which way the item's **front** points: `down`, `right`, `up`, `left`, or degrees (0 = down, 90 = right, 180 = up, 270 = left; any angle works). Overrides the direction implied by `against`. |
 | `size` | no | `[width, depth, height]` in feet. Width is left-to-right as you face the front, depth is front-to-back. Default: the type's size. |
 | `elevation` | no | Height of the item's bottom above the floor (ft). Wall cabinets default to 4.9 ft. Ceiling items hang from the ceiling. |
@@ -164,7 +165,7 @@ it, `"x": 7.5` is the middle and `"z": 10.5` is half a foot from the bottom wall
 
 ### Furniture types (catalog.json)
 
-`bed`, `sideTable`, `wardrobe`, `dressingTable`, `stool`, `sofa`, `armchair`, `coffeeTable`, `rug`, `tvUnit`,
+`bed`, `sideTable`, `wardrobe`, `dressingTable`, `stool`, `sofa`, `armchair`, `diwan`, `coffeeTable`, `rug`, `tvUnit`,
 `desk`, `officeChair`, `diningTable`, `diningChair`, `counter`, `wallCabinet`, `sink`, `hob`, `fridge`,
 `washingMachine`, `wc`, `washbasin`, `shower`, `ceilingFan`, `pendantLight`, `plant`, `curtains`, `box`.
 
@@ -183,7 +184,8 @@ Change this only if the building itself is wrong. Moving furniture or repainting
 
 - `settings`: `ceilingHeight` (10 ft), `eyeHeight` (5.25 ft), `doorHeight` (7), `windowSill` (3),
   `windowHead` (7), `parapetHeight`, `walkSpeed` (ft per second), `bodyRadius` (how close you can get to walls),
-  `autoDoorDistance` (how near you must be for an `auto` door to swing open).
+  `autoDoorDistance` (how near you must be for an `auto` door to swing open), `stepLength` (how far one
+  click or tap on the floor moves you, default 4 ft).
 - `environment`: sun direction and strength, sky colours, ground colour.
 - `start`: where visitors appear: `{ "x", "z", "facing" }` in plan coordinates. They start in the corridor,
   facing the main door.
@@ -234,8 +236,8 @@ Add it to `paints` (`"dusty-blue": "#8fa3b5"`) and refer to it by name, or put t
 `furniture.json` → `bedroom2.bed` → `"against": "left"`, then adjust `z` to slide it along that wall. Move the
 side tables (`bedroom2.sideTable.top`, `bedroom2.sideTable.bottom`) to match.
 
-**Turn a living-room armchair toward the TV**
-`furniture.json` → `living.armchair.left` → `"facing": 225` (any angle works).
+**Turn the coffee table at an angle**
+`furniture.json` → `living.coffeeTable` → `"facing": 15` (any angle works).
 
 **A 4-seater dining table instead of 6**
 `furniture.json` → `dining.table` → `"options": { "chairs": 4 }, "size": [4.0, 2.6, 2.5]`
@@ -245,11 +247,11 @@ side tables (`bedroom2.sideTable.top`, `bedroom2.sideTable.bottom`) to match.
 
 **Add a bookshelf to Bedroom 3**
 ```json
-{ "id": "bedroom3.bookshelf", "type": "box", "room": "bedroom3", "x": 1.0, "against": "left", "size": [3.0, 1.0, 6.0], "materials": { "body": "wood-medium" } }
+{ "id": "bedroom3.bookshelf", "type": "box", "room": "bedroom3", "z": 10.2, "against": "left", "size": [3.0, 1.0, 6.0], "materials": { "body": "wood-medium" } }
 ```
 
-**Remove the desk from the living room**
-`"hidden": true` on `living.desk` (and `living.deskChair`), or delete the entries.
+**Remove the living-room side table**
+`"hidden": true` on `living.sideTable`, or delete the entry.
 
 **Close a door / make it automatic**
 `structure.json` → opening → `"state": "closed"` or `"auto"`.

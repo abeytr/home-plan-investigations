@@ -43,6 +43,9 @@ Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, n
 scene.add(sun, sun.target);
 
 const nav = new Navigator({ camera, dom: canvas, scene });
+const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+nav.reducedMotion = motionQuery.matches;
+motionQuery.addEventListener?.('change', (e) => { nav.reducedMotion = e.matches; });
 let world = null;
 let targetFov = 60;
 
@@ -51,11 +54,12 @@ const ui = new UI({
   onToggleMode: () => (nav.mode === 'dollhouse' ? nav.enterWalk() : nav.enterDollhouse()),
   onShare: share,
 });
+nav.inputBlocked = () => ui.modalOpen();
 
 nav.on('mode', (m) => {
   ui.setMode(m);
   setCeilings(m !== 'dollhouse');
-  targetFov = m === 'dollhouse' ? 45 : walkFov();
+  targetFov = m === 'dollhouse' ? nav.dollFov() : walkFov();
 });
 nav.on('ceilings', (on) => { setCeilings(on); targetFov = walkFov(); });
 
@@ -76,9 +80,10 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  if (nav.mode !== 'dollhouse') targetFov = walkFov();
+  targetFov = nav.mode === 'dollhouse' ? nav.dollFov() : walkFov();
   camera.fov = targetFov;
   camera.updateProjectionMatrix();
+  nav.refit();
 }
 window.addEventListener('resize', resize);
 
@@ -112,20 +117,45 @@ function build(cfg) {
   const solidMeshes = [];
   structure.group.traverse((o) => { if (o.isMesh && o.userData.kind === 'wall' && !o.material.transparent) solidMeshes.push(o); });
   furniture.group.traverse((o) => { if (o.isMesh && o.userData.kind === 'furniture' && !o.material.transparent) solidMeshes.push(o); });
+  solidMeshes.push(...structure.doorMeshes);
   nav.setWorld({ cfg, colliders: structure.colliders, floorMeshes: structure.floorMeshes, solidMeshes, bounds: b });
   ui.setWorld(cfg, structure, [...cfg.problems, ...lib.problems, ...furniture.problems]);
   setCeilings(nav.mode !== 'dollhouse');
 }
 
+// Dollhouse camera from a shared link: cam=x,y,z,targetX,targetY,targetZ
+function parseCam(str) {
+  if (!str) return null;
+  const v = str.split(',').map(Number);
+  if (v.length !== 6 || !v.every(Number.isFinite)) return null;
+  const pos = new THREE.Vector3(v[0], v[1], v[2]), target = new THREE.Vector3(v[3], v[4], v[5]);
+  const d = pos.distanceTo(target);
+  if (pos.y < 3 || d < nav.orbit.minDistance || d > nav.orbit.maxDistance || target.length() > 200) return null;
+  return { pos, target };
+}
+
+// Apply a shared link: #at=x,z,yaw[,pitch]  #room=id  #view=dollhouse[&cam=…]. Returns true if it chose
+// where to look. A malformed or stale link never breaks loading — it just falls back to the entrance.
 function applyHash(cfg) {
-  const h = new URLSearchParams(location.hash.slice(1));
-  const at = h.get('at');
-  if (at) {
-    const [x, z, yaw, pitch] = at.split(',').map(Number);
-    if ([x, z].every(Number.isFinite) && cfg.roomAt(x, z)) { nav.goTo(x, z, Number.isFinite(yaw) ? yaw : 0, pitch); return true; }
+  try {
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (h.get('view') === 'dollhouse') {
+      if (nav.mode !== 'dollhouse' && nav.mode !== 'transition') nav.goTo(cfg.start.x, cfg.start.z, cfg.start.facing);
+      nav.enterDollhouse(parseCam(h.get('cam')));
+      return true;
+    }
+    const at = h.get('at');
+    if (at) {
+      const [x, z, yaw, pitch] = at.split(',').map(Number);
+      const spot = [x, z].every(Number.isFinite) ? nav.snapToWalkable(x, z) : null;
+      if (spot) { nav.goTo(spot.x, spot.z, Number.isFinite(yaw) ? yaw : 0, Number.isFinite(pitch) ? pitch : 0); return true; }
+    }
+    const id = h.get('room');
+    const room = id && Object.hasOwn(cfg.roomById, id) ? cfg.roomById[id] : null;
+    if (room) { nav.goTo(room.view.x, room.view.z, room.view.facing, room.view.pitch); return true; }
+  } catch (e) {
+    console.warn('Ignoring a link I could not read:', e);
   }
-  const room = cfg.roomById[h.get('room')];
-  if (room) { nav.goTo(room.view.x, room.view.z, room.view.facing, room.view.pitch); return true; }
   return false;
 }
 
@@ -133,7 +163,7 @@ async function share() {
   const p = nav.pose();
   const base = `${location.origin}${location.pathname}`;
   let hash;
-  if (p.mode === 'dollhouse') hash = 'view=dollhouse';
+  if (p.mode === 'dollhouse') hash = `view=dollhouse&cam=${[...p.cam.toArray(), ...p.target.toArray()].map((v) => v.toFixed(1)).join(',')}`;
   else {
     const room = world.cfg.roomAt(p.x, p.z);
     hash = `at=${p.x.toFixed(1)},${p.z.toFixed(1)},${Math.round(p.yaw)}${Math.abs(p.pitch) >= 1 ? `,${Math.round(p.pitch)}` : ''}${room ? `&room=${room.id}` : ''}`;
@@ -179,13 +209,13 @@ async function boot() {
     return;
   }
   resize();
-  if (!applyHash(cfg)) nav.goTo(cfg.start.x, cfg.start.z, cfg.start.facing);
-  if (new URLSearchParams(location.hash.slice(1)).get('view') === 'dollhouse') setTimeout(() => nav.enterDollhouse(), 300);
+  nav.goTo(cfg.start.x, cfg.start.z, cfg.start.facing);
   ui.setMode('walk');
+  applyHash(cfg);
   requestAnimationFrame(frame);
   ui.loaded();
   ui.maybeShowHelp(/(^|[#&])(at|room|view)=/.test(location.hash));
-  window.addEventListener('hashchange', () => applyHash(world.cfg));
+  window.addEventListener('hashchange', () => { ui.closeAll(); applyHash(world.cfg); });
 
   if (local) {
     setInterval(async () => {
@@ -206,7 +236,7 @@ async function boot() {
   window.home = {
     nav, camera, renderer,
     cfg: () => world.cfg,
-    goTo: (x, z, yaw) => nav.goTo(x, z, yaw),
+    goTo: (x, z, yaw, pitch) => nav.goTo(x, z, yaw, pitch),
     room: (id) => { const r = world.cfg.roomById[id]; if (r) nav.goTo(r.view.x, r.view.z, r.view.facing, r.view.pitch); return !!r; },
     walkTo: (x, z) => nav.walkTo(x, z),
     dollhouse: () => nav.enterDollhouse(),
